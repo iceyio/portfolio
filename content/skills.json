@@ -1,0 +1,161 @@
+[
+  {
+    "category": "Languages",
+    "featured": ["TypeScript", "Python", "Java", "Go", "Rust"],
+    "items": [
+      "TypeScript",
+      "JavaScript",
+      "Python",
+      "Java",
+      "Go",
+      "Rust",
+      "C++",
+      "C",
+      "Kotlin",
+      "Dart",
+      "PHP",
+      "Bash / Shell",
+      "SQL"
+    ]
+  },
+  {
+    "category": "Frontend",
+    "featured": ["React", "Next.js", "Tailwind CSS"],
+    "items": [
+      "React",
+      "Next.js",
+      "Tailwind CSS",
+      "Vite",
+      "HTMX",
+      "TanStack Query",
+      "TanStack Router",
+      "React Router",
+      "HTML / CSS",
+      "Vitest",
+      "Testing Library",
+      "ESLint"
+    ]
+  },
+  {
+    "category": "Mobile",
+    "featured": ["Flutter", "Kotlin"],
+    "items": ["Flutter", "Dart", "Kotlin", "Android", "Firebase", "SQLite"]
+  },
+  {
+    "category": "Backend & Databases",
+    "featured": ["Node.js", "Spring Boot", "NestJS", "PostgreSQL", "Redis"],
+    "items": [
+      "Node.js",
+      "Express",
+      "Fastify",
+      "NestJS",
+      "Spring Boot",
+      "Prisma",
+      "PostgreSQL",
+      "pgvector",
+      "MySQL",
+      "MongoDB",
+      "Redis",
+      "SQLite",
+      "Firebase",
+      "BullMQ",
+      "Socket.IO",
+      "Flyway",
+      "REST APIs",
+      "GraphQL",
+      "gRPC",
+      "OAuth",
+      "JWT",
+      "Zod",
+      "Stripe",
+      "JUnit",
+      "Testcontainers",
+      "Pytest"
+    ]
+  },
+  {
+    "category": "AI & Machine Learning",
+    "featured": ["PyTorch", "TensorFlow", "LangChain", "OpenAI"],
+    "items": [
+      "PyTorch",
+      "TensorFlow",
+      "Scikit-learn",
+      "Pandas",
+      "NumPy",
+      "Hugging Face",
+      "Transformers",
+      "LangChain",
+      "LlamaIndex",
+      "RAG",
+      "AI Agents",
+      "OpenAI",
+      "Anthropic",
+      "Gemini",
+      "Mistral",
+      "Claude Code",
+      "Codex"
+    ]
+  },
+  {
+    "category": "DevOps, Cloud & Systems",
+    "featured": ["AWS", "Docker", "Kubernetes", "Linux"],
+    "items": [
+      "AWS",
+      "GCP",
+      "Azure",
+      "Docker",
+      "Docker Compose",
+      "Kubernetes",
+      "Terraform",
+      "GitHub Actions",
+      "Caddy",
+      "Linux",
+      "Nix / NixOS",
+      "Networking (BGP / OSPF / VLANs)",
+      "SSH"
+    ]
+  },
+  {
+    "category": "Security & Identity",
+    "featured": ["Auth0", "AWS IAM"],
+    "items": [
+      "Spring Security",
+      "JWT",
+      "OAuth",
+      "RBAC",
+      "AWS IAM",
+      "Azure AD",
+      "Okta",
+      "SAP CDC",
+      "Auth0",
+      "Cognito",
+      "AES",
+      "RSA",
+      "SHA",
+      "GDPR",
+      "SOC 2",
+      "ISO 27001"
+    ]
+  },
+  {
+    "category": "Developer Tools",
+    "featured": ["Git", "Neovim"],
+    "items": [
+      "Git",
+      "GitHub",
+      "Neovim",
+      "VS Code",
+      "JetBrains",
+      "IntelliJ",
+      "PyCharm",
+      "Linux",
+      "Maven",
+      "Gradle",
+      "Cargo",
+      "CMake",
+      "Make",
+      "GCC / Clang",
+      "Postman"
+    ]
+  }
+]

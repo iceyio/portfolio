@@ -1,0 +1,176 @@
+[
+  {
+    "title": "Café Noire",
+    "dates": "Dec 2026",
+    "summary": "Online menu, ordering, and shop operations for a specialty coffee roastery.",
+    "image": "/static/projects/cafe-noire.webp"
+  },
+  {
+    "title": "Ryzen Power Manager",
+    "dates": "Dec 2026",
+    "summary": "Power, thermal, and CPU tuning for AMD Ryzen APUs on Linux.",
+    "image": "/static/projects/ryzen-power-manager.webp",
+    "url": "https://github.com/iceyio/ryzen-power-manager"
+  },
+  {
+    "title": "Kausap",
+    "dates": "Nov 2026",
+    "summary": "Multi-workspace Messenger AI chatbot platform with RAG and team inbox.",
+    "image": "/static/projects/kausap.webp",
+    "url": "https://github.com/iceyio/ai-social-media-messaging-platform"
+  },
+  {
+    "title": "Boss Mike Storefront",
+    "dates": "Oct 2026",
+    "summary": "Public retail and wholesale e-commerce storefront for Boss Mike Meat Trading.",
+    "image": "/static/projects/bossmike-customer.webp"
+  },
+  {
+    "title": "Boss Mike Meat Trading",
+    "dates": "Oct 2026",
+    "summary": "Internal operations, inventory, and sales admin dashboard for a client.",
+    "image": "/static/projects/bossmike-admin.webp"
+  },
+  {
+    "title": "Spiral SMP Essentials",
+    "dates": "Jul 2026",
+    "summary": "Vanilla-friendly Minecraft SMP utilities plugin for Paper, Purpur, and Folia.",
+    "image": "/static/projects/spiral-smp-essentials.webp",
+    "url": "https://modrinth.com/plugin/spiral-smp-essentials"
+  },
+  {
+    "title": "FlipIT",
+    "dates": "Mar 2026",
+    "summary": "Flashcard study and reviewer application for organizing decks.",
+    "image": "/static/projects/flipit.webp",
+    "url": "https://github.com/iceyio/FlipIT"
+  },
+  {
+    "title": "Who's That Pokémon?",
+    "dates": "Mar 2026",
+    "summary": "Interactive Pokémon guessing web game powered by PokéAPI.",
+    "image": "/static/projects/whos-that-pokemon.webp",
+    "url": "https://github.com/iceyio/whos-that-pokemon"
+  },
+  {
+    "title": "Fishing Away",
+    "dates": "Nov 2025",
+    "summary": "2D pixel-art fishing game built with Java and libGDX.",
+    "image": "/static/projects/fishing-away.webp",
+    "url": "https://github.com/iceyio/Fishing_Away"
+  },
+  {
+    "title": "Fruit Catcher",
+    "dates": "Nov 2025",
+    "summary": "Arcade fruit-catching mini-game built with Java and libGDX.",
+    "image": "/static/projects/fruit-catcher.webp",
+    "url": "https://github.com/iceyio/fruit-catcher"
+  },
+  {
+    "title": "Terminal Launcher",
+    "dates": "Oct 2024",
+    "summary": "Command-line Android app launcher with built-in utilities and Gemini AI.",
+    "image": "/static/projects/terminal-launcher.webp",
+    "url": "https://github.com/iceyio/Terminal-Launcher"
+  },
+  {
+    "title": "SummarizeAI",
+    "dates": "Oct 2024",
+    "summary": "Flutter app to summarize text, camera captures, images, and files.",
+    "image": "/static/projects/summarizeai.webp",
+    "url": "https://github.com/iceyio/summarizeai"
+  },
+  {
+    "title": "Discord Self AI Chatbot",
+    "dates": "May 2024",
+    "summary": "Turn a Discord user or bot account into a Gemini-powered AI chatbot.",
+    "image": "/static/projects/discord-self-ai-chatbot.webp",
+    "url": "https://github.com/iceyio/Discord-Self-AI-Chatbot"
+  },
+  {
+    "title": "TempleOS VS Code Theme",
+    "dates": "Apr 2024",
+    "summary": "Retro TempleOS-inspired color theme for Visual Studio Code (1,000+ installs).",
+    "image": "/static/projects/templeos-vscode-theme.webp",
+    "url": "https://marketplace.visualstudio.com/items?itemName=Isaiahdev.templeos-theme"
+  },
+  {
+    "title": "Library Management System",
+    "dates": "2024",
+    "summary": "Desktop library catalog and borrowing system built with Java Swing.",
+    "image": "/static/projects/library-management-system.webp",
+    "url": "https://github.com/iceyio/library-management-system"
+  },
+  {
+    "title": "Docker Networking Lab",
+    "dates": "Dec 2026",
+    "summary": "Container-based network labs with FRRouting (BGP, OSPF, BFD) and VLANs.",
+    "url": "https://github.com/iceyio/docker-networking-lab"
+  },
+  {
+    "title": "IRC over SSH",
+    "dates": "Dec 2026",
+    "summary": "Self-hosted IRC server and terminal client in Go with SSH tunnel support.",
+    "url": "https://github.com/iceyio/irc-over-ssh"
+  },
+  {
+    "title": "Linux Malware Analysis Toolkit",
+    "dates": "Dec 2026",
+    "summary": "CLI toolkit for static, dynamic, and forensic analysis of Linux ELF binaries.",
+    "url": "https://github.com/iceyio/linux-malware-analysis-toolkit"
+  },
+  {
+    "title": "PH Compliance Scanner",
+    "dates": "Dec 2026",
+    "summary": "AI agent skill & CLI for Philippine Data Privacy Act (RA 10173) audits.",
+    "url": "https://github.com/iceyio/ph-compliance-scanner"
+  },
+  {
+    "title": "Market Trend Research Skill",
+    "dates": "Dec 2026",
+    "summary": "Multi-agent market research skill with verified sources and TAM/SAM/SOM math.",
+    "url": "https://github.com/iceyio/market-trend-research-skill"
+  },
+  {
+    "title": "Docker Minecraft Geyser",
+    "dates": "Jul 2026",
+    "summary": "Cross-platform Minecraft server stack with PaperMC, Geyser, and Floodgate.",
+    "url": "https://github.com/iceyio/docker-minecraft-geyser-server"
+  },
+  {
+    "title": "Hypr Rotate Monitor",
+    "dates": "Jan 2026",
+    "summary": "Hyprland bash script to quickly toggle monitor orientation.",
+    "url": "https://github.com/iceyio/hypr-rotate-monitor"
+  },
+  {
+    "title": "Keystone",
+    "dates": "Sep 2025",
+    "summary": "Automated update and maintenance script for Arch-based Linux distros.",
+    "url": "https://github.com/iceyio/keystone"
+  },
+  {
+    "title": "Linux Shell",
+    "dates": "Mar 2025",
+    "summary": "Unix shell in C++ with parsing, process creation, signals, and built-ins.",
+    "url": "https://github.com/iceyio/linux-shell"
+  },
+  {
+    "title": "Reviewer",
+    "dates": "Nov 2024",
+    "summary": "Extracts and summarizes PDF and PowerPoint slides using LangChain and Gemini.",
+    "url": "https://github.com/iceyio/Reviewer"
+  },
+  {
+    "title": "ADB TCP/IP Auto Connect",
+    "dates": "May 2024",
+    "summary": "Automates setting up and connecting Android ADB over TCP/IP.",
+    "url": "https://github.com/iceyio/adb-tcp-ip-connection-auto"
+  },
+  {
+    "title": "Image Document Title Extract",
+    "dates": "Apr 2024",
+    "summary": "Extracts document titles from images for categorization and indexing.",
+    "url": "https://github.com/iceyio/Image-Document-Title-Extract"
+  }
+]

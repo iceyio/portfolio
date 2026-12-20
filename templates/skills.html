@@ -1,0 +1,11 @@
+{{template "top" .}}
+    <section class="intro">
+      <h1 class="enter" style="--i:0">Skills</h1>
+    </section>
+    {{range .Skills}}
+    <section class="skill-group">
+      <h2>{{.Category}}</h2>
+      <ul class="tags">{{range .Items}}<li>{{.}}</li>{{end}}</ul>
+    </section>
+    {{end}}
+{{template "bottom" .}}

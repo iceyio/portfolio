@@ -1,0 +1,131 @@
+package main
+
+import (
+	"embed"
+	"html/template"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+//go:embed templates static content
+var files embed.FS
+
+// page is what every full-page template gets: the site content plus per-page fields.
+type page struct {
+	Site
+	Title   string // empty on the home page
+	Post    Post
+	Body    template.HTML // post body rendered from content/posts/*.md
+	Contact ContactForm
+	Lite    bool
+	RigCSS  template.CSS
+}
+
+func loadRigCSS(fsys fs.FS) template.CSS {
+	raw, err := fs.ReadFile(fsys, "static/mascot/rig.css")
+	if err != nil {
+		log.Fatal(err)
+	}
+	return template.CSS(strings.TrimSpace(string(raw)))
+}
+
+func newMux() http.Handler {
+	static, err := fs.Sub(files, "static")
+	if err != nil {
+		log.Fatal(err)
+	}
+	store := newStaticStore(static)
+	rigCSS := loadRigCSS(files)
+
+	funcs := template.FuncMap{
+		"year":  func() int { return time.Now().Year() },
+		"asset": store.assetURL,
+		"thumb": store.thumbURL,
+	}
+	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/*.html"))
+	pages := newPageCache(tmpl, rigCSS)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /sw.js", store.serveSW)
+	mux.HandleFunc("GET /static/", store.serveStatic)
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		pages.serve(w, r, "/")
+	})
+	mux.HandleFunc("GET /projects", func(w http.ResponseWriter, r *http.Request) {
+		pages.serve(w, r, "/projects")
+	})
+	mux.HandleFunc("GET /skills", func(w http.ResponseWriter, r *http.Request) {
+		pages.serve(w, r, "/skills")
+	})
+	mux.HandleFunc("GET /blog", func(w http.ResponseWriter, r *http.Request) {
+		pages.serve(w, r, "/blog")
+	})
+	mux.HandleFunc("GET /blog/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		if !pages.serve(w, r, "/blog/"+r.PathValue("slug")) {
+			http.NotFound(w, r)
+		}
+	})
+	// htmx loads this fragment when scrolled near, so a slow GitHub never delays the page.
+	mux.HandleFunc("GET /commits", func(w http.ResponseWriter, r *http.Request) {
+		var list []Commit
+		if site.GitHubUser != "" {
+			list = commitCache.get(r.Context(), site.GitHubUser)
+		}
+		renderCompressed(w, r, tmpl, "commits", list, fragmentCacheControl(len(list) == 0))
+	})
+	mux.HandleFunc("GET /contributions", func(w http.ResponseWriter, r *http.Request) {
+		var hm Heatmap
+		if site.GitHubUser != "" {
+			hm = heatmapCache.get(r.Context(), site.GitHubUser)
+		}
+		renderCompressed(w, r, tmpl, "heatmap", hm, fragmentCacheControl(len(hm.Days) == 0))
+	})
+	mux.HandleFunc("GET /contact", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("HX-Request") != "true" {
+			http.Redirect(w, r, "/#contact", http.StatusSeeOther)
+			return
+		}
+		renderCompressed(w, r, tmpl, "contact-form", ContactForm{}, "")
+	})
+	mux.HandleFunc("POST /contact", handleContact(tmpl, rigCSS))
+	return mux
+}
+
+// fragmentCacheControl keeps an empty GitHub fragment (usually a failed fetch) out of every cache,
+// so the next load tries again instead of showing "nothing" for minutes.
+func fragmentCacheControl(empty bool) string {
+	if empty {
+		return "no-store"
+	}
+	return "public, max-age=300, stale-while-revalidate=3600"
+}
+
+func main() {
+	addr := ":" + os.Getenv("PORT")
+	if addr == ":" {
+		addr = ":8080"
+	}
+	hasKey := strings.TrimSpace(os.Getenv("BREVO_API_KEY")) != ""
+	if !hasKey && !isContactDev() {
+		log.Print("warning: BREVO_API_KEY is not set; contact form submissions will fail unless CONTACT_DEV=1")
+	}
+	if hasKey && strings.TrimSpace(os.Getenv("CONTACT_FROM")) == "" {
+		// The fallback sender is site.Email; mail sent through Brevo from a domain you don't control fails DMARC.
+		log.Print("warning: CONTACT_FROM is not set; contact mail is sent as " + site.Email + " and will likely land in spam. Set it to an address on a domain verified in Brevo")
+	}
+	warmGitHubCaches(site.GitHubUser)
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           newMux(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      20 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	log.Printf("listening on %s", addr)
+	log.Fatal(srv.ListenAndServe())
+}

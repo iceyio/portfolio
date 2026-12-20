@@ -1,0 +1,13 @@
+{{template "top" .}}
+    <section class="intro">
+      <a class="more back enter" style="--i:0" href="/blog" data-back>← Back</a>
+      <h1 class="enter" style="--i:1">{{.Post.Title}}</h1>
+      <p class="tagline enter" style="--i:2"><time>{{.Post.Date}}</time></p>
+    </section>
+    {{if .Post.Image}}
+    <figure class="post-cover enter" style="--i:3">
+      <img src="{{asset .Post.Image}}"{{if .Post.ImgW}} width="{{.Post.ImgW}}" height="{{.Post.ImgH}}"{{end}} alt="{{.Post.Title}}" decoding="async">
+    </figure>
+    {{end}}
+    <article class="post enter" style="--i:{{if .Post.Image}}4{{else}}3{{end}}">{{.Body}}</article>
+{{template "bottom" .}}

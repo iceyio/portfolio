@@ -1,0 +1,939 @@
+package main
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/andybalholm/brotli"
+)
+
+func resetGitHubCaches() {
+	commitCache.Lock()
+	commitCache.nextFetch = time.Time{}
+	commitCache.val = nil
+	commitCache.done = nil
+	commitCache.Unlock()
+
+	heatmapCache.Lock()
+	heatmapCache.nextFetch = time.Time{}
+	heatmapCache.val = Heatmap{}
+	heatmapCache.done = nil
+	heatmapCache.Unlock()
+}
+
+func resetContactLimit() {
+	contactLimit.Lock()
+	contactLimit.hits = make(map[string][]time.Time)
+	contactLimit.all = nil
+	contactLimit.lastSweep = time.Time{}
+	contactLimit.Unlock()
+}
+
+func TestRoutes(t *testing.T) {
+	resetGitHubCaches()
+
+	// Fake GitHub search API for /commits and web page for /contributions.
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/search/commits" && r.URL.Query().Get("q") == "author:someone":
+			io.WriteString(w, `{"items":[{"html_url":"https://github.com/someone/repo/commit/abc",
+				"commit":{"message":"Fix the thing\n\nlong body","author":{"date":"2026-12-01T10:00:00Z"}},
+				"repository":{"full_name":"someone/repo"}}]}`)
+		case r.URL.Path == "/users/someone/contributions":
+			io.WriteString(w, `<h2>42
+				contributions
+				in the last year</h2>
+				<table><tbody><tr>
+				<td id="c0" data-date="2026-12-01" data-level="0"></td>
+				<td id="c1" data-date="2026-12-02" data-level="4"></td>
+				</tr></tbody></table>
+				<tool-tip for="c1">5 contributions on December 2nd.</tool-tip>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer gh.Close()
+	oldGHAPI, oldGHWeb, oldGHUser := githubAPI, githubWeb, site.GitHubUser
+	githubAPI, githubWeb, site.GitHubUser = gh.URL, gh.URL, "someone"
+	defer func() { githubAPI, githubWeb, site.GitHubUser = oldGHAPI, oldGHWeb, oldGHUser }()
+
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+
+	cases := []struct {
+		path, want string
+		code       int
+	}{
+		{"/", "Immanuel Isaiah", 200},
+		{"/", "Science in Information Technology", 200},
+		{"/", "Ryzen Power Manager", 200},
+		{"/", "Spiral SMP Essentials", 200},
+		{"/", "https://modrinth.com/plugin/spiral-smp-essentials", 200},
+		{"/", "Boss Mike Storefront", 200},
+		{"/", "Boss Mike Meat Trading", 200},
+		{"/", "Café Noire", 200},
+		{"/", `class="card card--link"`, 200},
+		{"/", `class="socials enter"`, 200},
+		{"/", "https://github.com/iceyio", 200},
+		{"/", "https://x.com/icey_io", 200},
+		{"/", `id="skills"`, 200},
+		{"/", "All skills →", 200},
+		{"/", `class="tags skills-summary"`, 200},
+		{"/", `data-tip="Skills"`, 200},
+		{"/", `hx-get="/commits"`, 200},
+		{"/", `hx-get="/contributions"`, 200},
+		{"/", `hx-trigger="load, retry"`, 200},
+		{"/", `/static/htmx.min.js`, 200},
+		{"/", `--neck:`, 200},
+		{"/", `dm-sans-latin.woff2`, 200},
+		{"/", `srcset="`, 200},
+		{"/", `width="800"`, 200},
+		{"/skills", "Languages", 200},
+		{"/skills", "Frontend", 200},
+		{"/skills", "Mobile", 200},
+		{"/skills", "Backend &amp; Databases", 200},
+		{"/skills", "AI &amp; Machine Learning", 200},
+		{"/skills", "DevOps, Cloud &amp; Systems", 200},
+		{"/skills", "Security &amp; Identity", 200},
+		{"/skills", "Developer Tools", 200},
+		{"/skills", "Kotlin", 200},
+		{"/skills", "NestJS", 200},
+		{"/skills", "Firebase", 200},
+		{"/skills", "Scikit-learn", 200},
+		{"/skills", "Nix / NixOS", 200},
+		{"/skills", "Spring Security", 200},
+		{"/skills", "Neovim", 200},
+		{"/skills", "CMake", 200},
+		{"/skills", "Postman", 200},
+		{"/skills", `class="page-sub"`, 200},
+		{"/skills", `class="mascot is-loading"`, 200},
+		{"/projects", "Discord Self AI Chatbot", 200},
+		{"/projects", "TempleOS VS Code Theme", 200},
+		{"/projects", "https://marketplace.visualstudio.com/items?itemName=Isaiahdev.templeos-theme", 200},
+		{"/projects", "SummarizeAI", 200},
+		{"/projects", "IRC over SSH", 200},
+		{"/projects", "Image Document Title Extract", 200},
+		{"/projects", `class="card card--text card--link"`, 200},
+		{"/projects", `<article class="card">`, 200},
+		{"/blog", "Hello World", 200},
+		{"/blog/hello-world", "Sample format:", 200},
+		{"/blog/hello-world", "← Back", 200},
+		{"/blog/hello-world", "data-back", 200},
+		{"/blog/hello-world", `class="show-scrollbar"`, 200},
+		{"/blog/nope", "", 404},
+		{"/blog/..%2fmain.go", "", 404},
+		{"/commits", "Fix the thing</a>", 200},
+		{"/commits", "Dec 1, 2026", 200},
+		{"/contributions", `class="heatmap"`, 200},
+		{"/contributions", "hm-l4", 200},
+		{"/contributions", "42 contributions in the last year", 200},
+		{"/static/site.js", "hero-bg-blur", 200},
+		{"/static/site.js", "scrollTo", 200},
+		{"/static/hero-blur.webp", "WEBP", 200},
+		{"/static/hero-sm.webp", "WEBP", 200},
+		{"/static/hero.webp", "WEBP", 200},
+		{"/static/fonts/dm-sans-latin.woff2", "wOF2", 200},
+		{"/static/fonts/montserrat-600-latin.woff2", "wOF2", 200},
+		{"/static/projects/ryzen-power-manager.webp", "WEBP", 200},
+		{"/static/projects/ryzen-power-manager-400.webp", "WEBP", 200},
+		{"/static/projects/spiral-smp-essentials.webp", "WEBP", 200},
+		{"/static/projects/summarizeai.webp", "WEBP", 200},
+		{"/static/projects/bossmike-admin.webp", "WEBP", 200},
+		{"/static/projects/cafe-noire.webp", "WEBP", 200},
+		{"/", `class="mascot is-loading"`, 200},
+		{"/", `data-mouth="smile"`, 200},
+		{"/", `class="m-bubble"`, 200},
+		{"/", `class="m-flip"`, 200},
+		{"/", `class="sec-head"`, 200},
+		{"/", `class="cards-bar"`, 200},
+		{"/", `data-tip="Home"`, 200},
+		{"/", `data-tip="Projects"`, 200},
+		{"/", `intro--home`, 200},
+		{"/", `class="scroll-cue`, 200},
+		{"/", `id="contact-form"`, 200},
+		{"/", `novalidate`, 200},
+		{"/", `class="field-hint"`, 200},
+		{"/", `GitHub →`, 200},
+		{"/contact", `id="contact-form"`, 200},
+		{"/", `Built in <strong>Go</strong> and <strong>HTMX</strong>`, 200},
+		{"/", `Immanuel Isaiah`, 200},
+		{"/", `site-footer--full`, 200},
+		{"/projects", `class="mascot is-loading"`, 200},
+		{"/projects", `class="page-sub"`, 200},
+		{"/projects", `intro--wide`, 200},
+		{"/blog", `class="page-sub"`, 200},
+		{"/static/mascot.js", "m-bounce", 200},
+		{"/static/mascot/rig.css", "--neck:", 200},
+		{"/static/mascot/atlas.webp", "WEBP", 200},
+		{"/nope", "", 404},
+	}
+	for _, c := range cases {
+		res, err := http.Get(srv.URL + c.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		s := string(body)
+		if res.StatusCode != c.code || !strings.Contains(s, c.want) {
+			t.Errorf("%s: got %d, want %d containing %q", c.path, res.StatusCode, c.code, c.want)
+		}
+		if c.path == "/" {
+			if strings.Contains(s, `fonts.googleapis.com`) {
+				t.Errorf("/: unexpected external Google Fonts link still present")
+			}
+			if strings.Contains(s, `class="label"`) {
+				t.Errorf("/: unexpected eyebrow label still present")
+			}
+			for _, placeholder := range []string{"Hi, I'm", "Your Name", `class="chip"`, `data-tip="GitHub"`, `class="skill-card"`} {
+				if strings.Contains(s, placeholder) {
+					t.Errorf("/: unexpected placeholder/chip/dock-github/skill-card %q still present", placeholder)
+				}
+			}
+			pi, si := strings.Index(s, `id="projects"`), strings.Index(s, `id="skills"`)
+			bi := strings.Index(s, `id="blog"`)
+			if pi < 0 || si < 0 || bi < 0 || pi > si || si > bi {
+				t.Errorf("/: expected #projects -> #skills -> #blog, got projects=%d skills=%d blog=%d", pi, si, bi)
+			}
+		}
+		if c.path == "/projects" {
+			for _, forbidden := range []string{`class="chip"`, `<ul class="tags">`, "bossmike-meat-trading-frontend-admin", "cafe-ordering-management-system"} {
+				if strings.Contains(s, forbidden) {
+					t.Errorf("/projects: unexpected %q present", forbidden)
+				}
+			}
+			ti, li := strings.Index(s, "TempleOS VS Code Theme"), strings.Index(s, "Library Management System")
+			if ti < 0 || li < 0 || li < ti {
+				t.Errorf("/projects: expected Library Management System after TempleOS VS Code Theme, got temple=%d lib=%d", ti, li)
+			}
+		}
+		if c.path == "/skills" {
+			if strings.Contains(s, `site-footer--full`) {
+				t.Errorf("/skills: subpage should not have full-screen gradient footer")
+			}
+			for _, forbidden := range []string{"skill-card", "ELF / DFIR", "libGDX", "Java Swing", "CMS &amp; No-Code", "WordPress", "Bubble", "n8n", "ClickUp", "Vue.js"} {
+				if strings.Contains(s, forbidden) {
+					t.Errorf("/skills: unexpected %q present", forbidden)
+				}
+			}
+		}
+		if c.path == "/blog" && strings.Contains(s, "A second post") {
+			t.Errorf("/blog: unexpected placeholder post still present")
+		}
+		if strings.HasPrefix(c.path, "/blog/") && c.code == 200 {
+			if strings.Contains(s, `class="mascot`) {
+				t.Errorf("%s: mascot should be hidden on blog post pages", c.path)
+			}
+			if strings.Contains(s, `--neck:`) || strings.Contains(s, `/static/mascot/rig.css`) {
+				t.Errorf("%s: rig CSS should not be loaded on blog post pages", c.path)
+			}
+			if strings.Contains(s, `site-footer--full`) {
+				t.Errorf("%s: subpage should not have full-screen gradient footer", c.path)
+			}
+		}
+		if (c.path == "/projects" || c.path == "/skills" || c.path == "/blog" || strings.HasPrefix(c.path, "/blog/")) && c.code == 200 {
+			if strings.Contains(s, `/static/htmx.min.js`) {
+				t.Errorf("%s: subpage should not load htmx.min.js", c.path)
+			}
+		}
+		if (c.path == "/projects" || c.path == "/blog") && strings.Contains(s, `site-footer--full`) {
+			t.Errorf("%s: subpage should not have full-screen gradient footer", c.path)
+		}
+		for _, removed := range []string{
+			"A few things I've built, from small tools to full web apps.",
+			"What I've pushed lately, straight from GitHub.",
+			"Everything I've built, newest first.",
+			"Notes on what I'm building and learning.",
+		} {
+			if strings.Contains(s, removed) {
+				t.Errorf("%s: unexpected removed subtext %q still present", c.path, removed)
+			}
+		}
+	}
+}
+
+func TestContactForm(t *testing.T) {
+	resetContactLimit()
+
+	var brevoStatus int = http.StatusCreated
+	var gotKey string
+	var gotPayload struct {
+		Sender      map[string]string   `json:"sender"`
+		To          []map[string]string `json:"to"`
+		ReplyTo     map[string]string   `json:"replyTo"`
+		Subject     string              `json:"subject"`
+		TextContent string              `json:"textContent"`
+	}
+	brevo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotKey = r.Header.Get("api-key")
+		if err := json.NewDecoder(r.Body).Decode(&gotPayload); err != nil {
+			t.Fatal(err)
+		}
+		w.WriteHeader(brevoStatus)
+		io.WriteString(w, `{"messageId":"<test@brevo>"}`)
+	}))
+	defer brevo.Close()
+
+	oldAPI := brevoAPI
+	brevoAPI = brevo.URL
+	defer func() { brevoAPI = oldAPI }()
+	t.Setenv("BREVO_API_KEY", "test-brevo-key")
+	t.Setenv("CONTACT_DEV", "")
+
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+
+	post := func(vals url.Values, hx bool, ipHeader ...string) (int, string) {
+		req, err := http.NewRequest("POST", srv.URL+"/contact", strings.NewReader(vals.Encode()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if hx {
+			req.Header.Set("HX-Request", "true")
+		}
+		if len(ipHeader) == 2 {
+			req.Header.Set(ipHeader[0], ipHeader[1])
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		return res.StatusCode, string(body)
+	}
+
+	// 1. Validation failures (invalid email formats)
+	for _, badEmail := range []string{"not-an-email", "a.b@localhost"} {
+		_, body := post(url.Values{"name": {"Alex"}, "email": {badEmail}, "message": {"Hi"}}, true)
+		if !strings.Contains(body, "valid email address") {
+			t.Fatalf("email %q: expected validation error, got %q", badEmail, body)
+		}
+	}
+
+	// 2. Rune-based validation: 101 multi-byte runes rejected, 60 runes (120 bytes) accepted
+	_, body := post(url.Values{"name": {strings.Repeat("é", 101)}, "email": {"alex@example.com"}, "message": {"Hi"}}, true)
+	if !strings.Contains(body, "up to 100 characters") {
+		t.Fatalf("expected 101-rune name error, got %q", body)
+	}
+
+	// 3. Honeypot silently succeeds without calling Brevo
+	_, body = post(url.Values{"website": {"http://spam.example"}, "name": {"Bot"}, "email": {"bot@example.com"}, "message": {"Buy"}}, true)
+	if !strings.Contains(body, "Message sent!") || gotKey != "" {
+		t.Fatalf("honeypot should succeed silently without hitting Brevo")
+	}
+
+	// 4. Valid submission with multi-byte runes + newline in name hits Brevo cleanly
+	_, body = post(url.Values{
+		"name":    {strings.Repeat("é", 60) + "\r\nExtra"},
+		"email":   {"alex@example.com"},
+		"message": {"Hello there!"},
+	}, true)
+	if !strings.Contains(body, "Message sent!") {
+		t.Fatalf("expected sent confirmation, got %q", body)
+	}
+	if gotKey != "test-brevo-key" {
+		t.Errorf("got api-key %q, want test-brevo-key", gotKey)
+	}
+	if strings.ContainsAny(gotPayload.Subject, "\r\n") {
+		t.Errorf("Subject still contains newline: %q", gotPayload.Subject)
+	}
+	if gotPayload.ReplyTo["email"] != "alex@example.com" || !strings.Contains(gotPayload.TextContent, "Hello there!") {
+		t.Errorf("unexpected Brevo payload: %+v", gotPayload)
+	}
+
+	// 5. Brevo 500 error preserves form inputs and shows error
+	brevoStatus = http.StatusInternalServerError
+	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Keep this text"}}, true)
+	if !strings.Contains(body, "Could not send your message") || !strings.Contains(body, "Keep this text") {
+		t.Fatalf("expected Brevo error preserving message, got %q", body)
+	}
+	brevoStatus = http.StatusCreated
+
+	// 6. Missing BREVO_API_KEY fails closed without leaking env var name
+	t.Setenv("BREVO_API_KEY", "")
+	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Fail closed"}}, true)
+	if strings.Contains(body, "Message sent!") || strings.Contains(body, "BREVO_API_KEY") || !strings.Contains(body, "Could not send your message") {
+		t.Fatalf("missing BREVO_API_KEY should fail closed without leaking config, got %q", body)
+	}
+
+	// 7. CONTACT_DEV=1 allows local logging without Brevo
+	gotKey = ""
+	t.Setenv("CONTACT_DEV", "1")
+	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Dev mode"}}, true)
+	if !strings.Contains(body, "Message sent!") || strings.Contains(body, "BREVO_API_KEY") || gotKey != "" {
+		t.Fatalf("CONTACT_DEV=1 should succeed locally without Brevo or leaking key name, got %q", body)
+	}
+
+	// 8. Rate limiting blocks the 6th submit from the same IP (we already did 4 counted hits on 127.0.0.1 above)
+	// Do 1 more to hit 5, then verify the 6th is blocked.
+	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Hit 5"}}, true)
+	if !strings.Contains(body, "Message sent!") {
+		t.Fatalf("5th hit should still succeed, got %q", body)
+	}
+	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Hit 6"}}, true)
+	if !strings.Contains(body, "Too many messages sent recently") {
+		t.Fatalf("6th hit should be rate-limited, got %q", body)
+	}
+
+	// 9. Non-HTMX POST returns full HTML page; non-HTMX GET /contact redirects to /#contact
+	_, body = post(url.Values{"name": {"Visitor"}, "email": {"v@example.com"}, "message": {"No JS"}}, false, "X-Forwarded-For", "203.0.113.42")
+	if !strings.Contains(body, "<!DOCTYPE html>") || !strings.Contains(body, "Message sent!") {
+		t.Fatalf("non-HTMX POST should render full HTML page, got %q", body[:min(len(body), 200)])
+	}
+
+	noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := noRedir.Get(srv.URL + "/contact")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/#contact" {
+		t.Fatalf("non-HTMX GET /contact: got %d location %q, want 303 /#contact", res.StatusCode, res.Header.Get("Location"))
+	}
+
+	req, _ := http.NewRequest("GET", srv.URL+"/contact", nil)
+	req.Header.Set("HX-Request", "true")
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frag, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if strings.Contains(string(frag), "<!DOCTYPE html>") || !strings.Contains(string(frag), `id="contact-form"`) {
+		t.Fatalf("HTMX GET /contact should return bare contact-form fragment")
+	}
+
+	// 10. clientIP trusts forwarded headers only from loopback/private proxy
+	rProxy := httptest.NewRequest("POST", "/contact", nil)
+	rProxy.RemoteAddr = "127.0.0.1:1234"
+	rProxy.Header.Set("X-Forwarded-For", "1.2.3.4, 203.0.113.5, 10.0.0.1")
+	if got := clientIP(rProxy); got != "203.0.113.5" {
+		t.Errorf("clientIP(loopback proxy XFF) = %q, want 203.0.113.5", got)
+	}
+	rRealIP := httptest.NewRequest("POST", "/contact", nil)
+	rRealIP.RemoteAddr = "10.0.0.5:5555"
+	rRealIP.Header.Set("X-Real-IP", "203.0.113.8")
+	if got := clientIP(rRealIP); got != "203.0.113.8" {
+		t.Errorf("clientIP(private proxy X-Real-IP) = %q, want 203.0.113.8", got)
+	}
+	rDirect := httptest.NewRequest("POST", "/contact", nil)
+	rDirect.RemoteAddr = "198.51.100.7:4321"
+	rDirect.Header.Set("X-Forwarded-For", "1.2.3.4")
+	if got := clientIP(rDirect); got != "198.51.100.7" {
+		t.Errorf("clientIP(direct public IP) = %q, want 198.51.100.7", got)
+	}
+
+	// 11. Rate-limit map prunes expired entries
+	resetContactLimit()
+	contactLimit.Lock()
+	expired := time.Now().Add(-20 * time.Minute)
+	for i := range 1030 {
+		contactLimit.hits[fmt.Sprintf("192.0.2.%d", i)] = []time.Time{expired}
+	}
+	contactLimit.Unlock()
+	if !allowContact("198.51.100.99") {
+		t.Fatalf("allowContact should succeed for fresh IP")
+	}
+	contactLimit.Lock()
+	n := len(contactLimit.hits)
+	contactLimit.Unlock()
+	if n != 1 {
+		t.Errorf("expected expired rate-limit entries to be pruned, got %d keys", n)
+	}
+}
+
+func TestCommitsFallbackAndCache(t *testing.T) {
+	resetGitHubCaches()
+
+	var searchStatus atomic.Int32
+	var commitStatus atomic.Int32
+	var commitHits atomic.Int32
+	searchStatus.Store(http.StatusForbidden)
+	commitStatus.Store(http.StatusOK)
+
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/search/commits":
+			w.WriteHeader(int(searchStatus.Load()))
+		case "/users/someone/events/public":
+			io.WriteString(w, `[
+				{"type":"PushEvent","repo":{"name":"someone/a"},"payload":{"head":"sha1"}},
+				{"type":"PushEvent","repo":{"name":"someone/b"},"payload":{"head":"sha2"}},
+				{"type":"PushEvent","repo":{"name":"someone/c"},"payload":{"head":"sha3"}}
+			]`)
+		case "/repos/someone/a/commits/sha1", "/repos/someone/b/commits/sha2", "/repos/someone/c/commits/sha3":
+			commitHits.Add(1)
+			st := int(commitStatus.Load())
+			if st != http.StatusOK {
+				w.WriteHeader(st)
+				return
+			}
+			io.WriteString(w, `{"html_url":"https://github.com`+r.URL.Path+`","commit":{"message":"Fallback commit `+r.URL.Path+`","author":{"date":"2026-12-02T12:00:00Z"}}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer gh.Close()
+
+	oldGHAPI, oldGHUser := githubAPI, site.GitHubUser
+	githubAPI, site.GitHubUser = gh.URL, "someone"
+	defer func() { githubAPI, site.GitHubUser = oldGHAPI, oldGHUser }()
+
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+
+	// 1. 403 on search falls back to push events
+	res, err := http.Get(srv.URL + "/commits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), "Fallback commit /repos/someone/a/commits/sha1") ||
+		!strings.Contains(string(body), "Fallback commit /repos/someone/b/commits/sha2") {
+		t.Fatalf("expected fallback commits, got %q", string(body))
+	}
+
+	// 2. Error on refresh preserves stale cache
+	commitCache.Lock()
+	commitCache.nextFetch = time.Now().Add(-time.Second)
+	commitCache.Unlock()
+	searchStatus.Store(http.StatusInternalServerError)
+
+	res, err = http.Get(srv.URL + "/commits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), "Fallback commit /repos/someone/a/commits/sha1") {
+		t.Fatalf("expected stale cache to be preserved on error, got %q", string(body))
+	}
+
+	// 3. Fallback stops immediately on 403 from /repos/.../commits/...
+	resetGitHubCaches()
+	commitHits.Store(0)
+	searchStatus.Store(http.StatusForbidden)
+	commitStatus.Store(http.StatusForbidden)
+
+	res, err = http.Get(srv.URL + "/commits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got := commitHits.Load(); got != 1 {
+		t.Errorf("expected fallback loop to stop after 1st 403, got %d commit lookups", got)
+	}
+}
+
+func TestLoadSiteAndMarkdownPosts(t *testing.T) {
+	fsys := fstest.MapFS{
+		"content/site.json":     {Data: []byte(`{"name":"Test Dev","tagline":"Builds things","email":"dev@example.com"}`)},
+		"content/projects.json": {Data: []byte(`[{"title":"Proj","dates":"2026","summary":"Cool"}]`)},
+		"content/skills.json":   {Data: []byte(`[{"category":"Langs","featured":["Go"],"items":["Go"]}]`)},
+		"content/posts/older.md": {Data: []byte(`---
+title: Older Post
+date: Nov 2026
+---
+
+Hello again
+`)},
+		"content/posts/newest.md": {Data: []byte(`---
+title: Newest Post
+date: 2026-12-21
+summary: With cover image
+image: /static/posts/cover.webp
+---
+
+- one
+- two
+
+![Diagram](/static/posts/diagram.png)
+`)},
+	}
+
+	s, err := loadSite(fsys)
+	if err != nil {
+		t.Fatalf("loadSite: %v", err)
+	}
+	if len(s.Posts) != 2 {
+		t.Fatalf("got %d posts, want 2", len(s.Posts))
+	}
+	if s.Posts[0].Slug != "newest" || s.Posts[1].Slug != "older" {
+		t.Errorf("posts not sorted newest-first: %+v", s.Posts)
+	}
+	if s.Posts[0].Date != "Dec 21, 2026" {
+		t.Errorf("got formatted date %q, want Dec 21, 2026", s.Posts[0].Date)
+	}
+	if s.Posts[0].Image != "/static/posts/cover.webp" {
+		t.Errorf("got image %q, want /static/posts/cover.webp", s.Posts[0].Image)
+	}
+	rendered := string(s.Posts[0].Body)
+	if !strings.Contains(rendered, "<ul>") || !strings.Contains(rendered, "<li>one</li>") || !strings.Contains(rendered, `<img src="/static/posts/diagram.png" alt="Diagram">`) {
+		t.Errorf("unexpected rendered markdown: %q", rendered)
+	}
+
+	tmpl := template.Must(template.New("").Funcs(template.FuncMap{
+		"year":  func() int { return 2026 },
+		"asset": func(p string) string { return p },
+		"thumb": func(p string) string { return p },
+	}).ParseFS(files, "templates/*.html"))
+	var blogBuf, postBuf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&blogBuf, "blog.html", page{Site: s, Title: "Blog"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(blogBuf.String(), `class="post-thumb" src="/static/posts/cover.webp"`) {
+		t.Errorf("blog.html missing post-thumb for post image")
+	}
+	if err := tmpl.ExecuteTemplate(&postBuf, "post.html", page{Site: s, Title: s.Posts[0].Title, Post: s.Posts[0], Body: s.Posts[0].Body}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(postBuf.String(), `class="post-cover enter"`) || !strings.Contains(postBuf.String(), `src="/static/posts/cover.webp"`) {
+		t.Errorf("post.html missing post-cover for post image")
+	}
+
+	// Missing title fails loadSite
+	badFS := fstest.MapFS{
+		"content/site.json":       {Data: []byte(`{"name":"Test"}`)},
+		"content/projects.json":   {Data: []byte(`[]`)},
+		"content/skills.json":     {Data: []byte(`[]`)},
+		"content/posts/broken.md": {Data: []byte("---\ndate: 2026-12-21\n---\nNo title\n")},
+	}
+	if _, err := loadSite(badFS); err == nil {
+		t.Errorf("expected error for post missing title")
+	}
+}
+
+func TestCompressionAndCaching(t *testing.T) {
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+
+	rawClient := &http.Client{
+		Transport: &http.Transport{DisableCompression: true},
+	}
+
+	get := func(path, enc, inm string) (*http.Response, []byte) {
+		req, err := http.NewRequest("GET", srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if enc != "" {
+			req.Header.Set("Accept-Encoding", enc)
+		}
+		if inm != "" {
+			req.Header.Set("If-None-Match", inm)
+		}
+		res, err := rawClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		return res, body
+	}
+
+	// 1. Brotli compression on HTML and CSS
+	res, brBody := get("/", "br, gzip", "")
+	if res.StatusCode != 200 || res.Header.Get("Content-Encoding") != "br" {
+		t.Fatalf("/: got status=%d enc=%q, want 200 br", res.StatusCode, res.Header.Get("Content-Encoding"))
+	}
+	plain, err := io.ReadAll(brotli.NewReader(bytes.NewReader(brBody)))
+	if err != nil || !strings.Contains(string(plain), "Immanuel Isaiah") {
+		t.Fatalf("failed to decode Brotli /: err=%v", err)
+	}
+	etag := res.Header.Get("ETag")
+	if etag == "" {
+		t.Fatalf("missing ETag on /")
+	}
+
+	// 2. Conditional GET 304 Not Modified on HTML
+	res304, body304 := get("/", "br", etag)
+	if res304.StatusCode != http.StatusNotModified || len(body304) != 0 {
+		t.Fatalf("/: got %d len=%d on matching ETag, want 304 empty", res304.StatusCode, len(body304))
+	}
+
+	// 3. Extract fingerprinted CSS URL, verify immutable Cache-Control + Gzip + 304
+	m := regexp.MustCompile(`/static/style\.css\?v=[a-f0-9]+`).Find(plain)
+	if m == nil {
+		t.Fatalf("expected fingerprinted style.css link in /")
+	}
+	cssRes, gzBody := get(string(m), "gzip", "")
+	if cssRes.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("style.css: got enc=%q, want gzip", cssRes.Header.Get("Content-Encoding"))
+	}
+	if cc := cssRes.Header.Get("Cache-Control"); !strings.Contains(cc, "immutable") || !strings.Contains(cc, "31536000") {
+		t.Fatalf("style.css: got Cache-Control=%q, want immutable 1yr", cc)
+	}
+	gr, err := gzip.NewReader(bytes.NewReader(gzBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cssPlain, _ := io.ReadAll(gr)
+	gr.Close()
+	if !strings.Contains(string(cssPlain), "/static/hero.webp?v=") {
+		t.Errorf("style.css should fingerprint background hero URLs")
+	}
+	css304, _ := get(string(m), "gzip", cssRes.Header.Get("ETag"))
+	if css304.StatusCode != http.StatusNotModified {
+		t.Errorf("style.css: got %d on matching ETag, want 304", css304.StatusCode)
+	}
+
+	// 4. Binary assets (.webp, .woff2) are NOT double-compressed
+	for _, binPath := range []string{"/static/hero.webp", "/static/fonts/dm-sans-latin.woff2"} {
+		bres, _ := get(binPath, "br, gzip", "")
+		if bres.Header.Get("Content-Encoding") != "" {
+			t.Errorf("%s: unexpected Content-Encoding %q", binPath, bres.Header.Get("Content-Encoding"))
+		}
+	}
+
+	// 5. Service Worker route
+	swRes, swBody := get("/sw.js", "identity", "")
+	if swRes.StatusCode != 200 || !strings.Contains(swRes.Header.Get("Content-Type"), "javascript") {
+		t.Fatalf("/sw.js: got %d ct=%q", swRes.StatusCode, swRes.Header.Get("Content-Type"))
+	}
+	if cc := swRes.Header.Get("Cache-Control"); cc != "no-cache" {
+		t.Errorf("/sw.js: got Cache-Control=%q, want no-cache", cc)
+	}
+	if strings.Contains(string(swBody), "__BUILD_HASH__") {
+		t.Errorf("/sw.js still contains unreplaced __BUILD_HASH__")
+	}
+}
+
+func TestSaveDataLiteMode(t *testing.T) {
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+
+	req, _ := http.NewRequest("GET", srv.URL+"/", nil)
+	req.Header.Set("Save-Data", "on")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	s := string(body)
+
+	if !strings.Contains(s, `class="lite save-data"`) {
+		t.Errorf("Save-Data: on should add lite save-data classes on <html>")
+	}
+	if strings.Contains(s, "@font-face") {
+		t.Errorf("Save-Data: on should omit @font-face rules")
+	}
+	if strings.Contains(s, `class="mascot`) {
+		t.Errorf("Save-Data: on should omit mascot markup")
+	}
+	if strings.Contains(s, `srcset="`) {
+		t.Errorf("Save-Data: on should omit srcset and serve 400w thumbnails directly")
+	}
+	if !strings.Contains(strings.Join(res.Header.Values("Vary"), ","), "Save-Data") {
+		t.Errorf("Vary header missing Save-Data: %v", res.Header.Values("Vary"))
+	}
+}
+
+func TestGitHubStaleWhileRevalidate(t *testing.T) {
+	resetGitHubCaches()
+
+	var commitRev atomic.Int32
+	commitRev.Store(1)
+	var delay atomic.Bool
+
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if delay.Load() {
+			time.Sleep(350 * time.Millisecond)
+		}
+		switch r.URL.Path {
+		case "/search/commits":
+			n := commitRev.Load()
+			fmt.Fprintf(w, `{"items":[{"html_url":"https://github.com/someone/repo/commit/%d","commit":{"message":"Commit v%d","author":{"date":"2026-12-01T10:00:00Z"}},"repository":{"full_name":"someone/repo"}}]}`, n, n)
+		case "/users/someone/contributions":
+			n := commitRev.Load()
+			fmt.Fprintf(w, `<h2>%d contributions in the last year</h2><table><tbody><tr><td id="c0" data-date="2026-12-01" data-level="2"></td></tr></tbody></table>`, n*10)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer gh.Close()
+
+	oldGHAPI, oldGHWeb, oldGHUser := githubAPI, githubWeb, site.GitHubUser
+	githubAPI, githubWeb, site.GitHubUser = gh.URL, gh.URL, "someone"
+	defer func() { githubAPI, githubWeb, site.GitHubUser = oldGHAPI, oldGHWeb, oldGHUser }()
+
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+
+	// Cold fill
+	res, err := http.Get(srv.URL + "/commits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(b), "Commit v1") {
+		t.Fatalf("expected Commit v1, got %q", string(b))
+	}
+	res, err = http.Get(srv.URL + "/contributions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(b), "10 contributions in the last year") {
+		t.Fatalf("expected 10 contributions, got %q", string(b))
+	}
+
+	// Expire caches and make GitHub slow (350ms) returning v2
+	commitRev.Store(2)
+	delay.Store(true)
+	commitCache.Lock()
+	commitCache.nextFetch = time.Now().Add(-time.Second)
+	commitCache.Unlock()
+	heatmapCache.Lock()
+	heatmapCache.nextFetch = time.Now().Add(-time.Second)
+	heatmapCache.Unlock()
+
+	start := time.Now()
+	res, err = http.Get(srv.URL + "/commits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	elapsed := time.Since(start)
+	if !strings.Contains(string(b), "Commit v1") || elapsed > 150*time.Millisecond {
+		t.Fatalf("expected immediate stale Commit v1 (<150ms), got %q in %v", string(b), elapsed)
+	}
+
+	start = time.Now()
+	res, err = http.Get(srv.URL + "/contributions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	elapsed = time.Since(start)
+	if !strings.Contains(string(b), "10 contributions") || elapsed > 150*time.Millisecond {
+		t.Fatalf("expected immediate stale contributions (<150ms), got %q in %v", string(b), elapsed)
+	}
+
+	// Wait for background SWR refresh to finish, then confirm fresh v2 data
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		res, _ = http.Get(srv.URL + "/commits")
+		b, _ = io.ReadAll(res.Body)
+		res.Body.Close()
+		if strings.Contains(string(b), "Commit v2") {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !strings.Contains(string(b), "Commit v2") {
+		t.Fatalf("expected background SWR refresh to yield Commit v2, got %q", string(b))
+	}
+	res, _ = http.Get(srv.URL + "/contributions")
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(b), "20 contributions") {
+		t.Fatalf("expected background SWR refresh to yield 20 contributions, got %q", string(b))
+	}
+}
+
+func TestContactRateLimitIPv6AndDailyCap(t *testing.T) {
+	resetContactLimit()
+	defer resetContactLimit()
+
+	// Every address in one /64 shares a bucket.
+	for i := range contactPerIP {
+		if !allowContact(fmt.Sprintf("2001:db8:1:2::%x", i+1)) {
+			t.Fatalf("send %d from the /64 should be allowed", i+1)
+		}
+	}
+	if allowContact("2001:db8:1:2::ffff") {
+		t.Fatal("a new address in the same /64 should be rate-limited")
+	}
+	if !allowContact("2001:db8:1:3::1") {
+		t.Fatal("a different /64 should be allowed")
+	}
+
+	// The daily cap holds even when every sender is new.
+	resetContactLimit()
+	for i := range contactPerDay {
+		if !allowContact(fmt.Sprintf("198.51.100.%d", i)) {
+			t.Fatalf("send %d should be under the daily cap", i+1)
+		}
+	}
+	if allowContact("203.0.113.1") {
+		t.Fatal("send past the daily cap should be refused")
+	}
+}
+
+func TestHeatmapLayoutAndEmptyFragment(t *testing.T) {
+	resetGitHubCaches()
+	defer resetGitHubCaches()
+
+	var fail atomic.Bool
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fail.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		// 2026-01-27 (a Tuesday) through 2026-03-21, newest first: GitHub's order is not by date either.
+		io.WriteString(w, `<table>`)
+		start := time.Date(2026, 1, 27, 0, 0, 0, 0, time.UTC)
+		for i := 53; i >= 0; i-- {
+			fmt.Fprintf(w, `<td data-date="%s" data-level="1"></td>`, start.AddDate(0, 0, i).Format("2006-01-02"))
+		}
+		io.WriteString(w, `</table>`)
+	}))
+	defer gh.Close()
+	oldWeb := githubWeb
+	githubWeb = gh.URL
+	defer func() { githubWeb = oldWeb }()
+
+	hm, err := fetchHeatmap(t.Context(), "someone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Sunday and Monday are padding, so the first day sits in the Tuesday row.
+	if len(hm.Days) != 56 || hm.Days[0].Level != -1 || hm.Days[1].Level != -1 || hm.Days[2].Date != "2026-01-27" {
+		t.Fatalf("want 56 cells starting with 2 pads then 2026-01-27, got %d cells: %+v", len(hm.Days), hm.Days[:3])
+	}
+	if hm.Days[55].Date != "2026-03-21" || hm.Weeks != 8 {
+		t.Errorf("last day %q, weeks %d; want 2026-03-21, 8", hm.Days[55].Date, hm.Weeks)
+	}
+	// Feb starts one column after Jan, too close for a label; Mar 1 opens week 6.
+	want := []ContribMonth{{Name: "Jan", Col: 1}, {Name: "Mar", Col: 6}}
+	if fmt.Sprint(hm.Months) != fmt.Sprint(want) {
+		t.Errorf("Months = %+v, want %+v", hm.Months, want)
+	}
+
+	// A failed fetch renders the empty fragment, which no cache may keep.
+	fail.Store(true)
+	oldUser := site.GitHubUser
+	site.GitHubUser = "someone"
+	defer func() { site.GitHubUser = oldUser }()
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+	res, err := http.Get(srv.URL + "/contributions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("empty /contributions Cache-Control = %q, want no-store", cc)
+	}
+}

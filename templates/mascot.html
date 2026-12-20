@@ -1,0 +1,82 @@
+{{/* Layered mascot on a unified SVG stage backed by a single sprite atlas (static/mascot/atlas.webp)
+     and pure vector eye clipPaths. Layer boxes match tools/mascot.py; behaviour: static/mascot.js. */}}
+{{define "mascot"}}
+<div class="mascot is-loading" aria-hidden="true" data-eyes="open" data-mouth="smile">
+  <div class="m-bubble" aria-hidden="true"><span class="m-bubble-text"></span></div>
+  <svg class="m-stage" viewBox="0 0 1400 2120" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <image id="m-atlas" data-src="{{asset "/static/mascot/atlas.webp"}}" width="1024" height="650"/>
+      <clipPath id="m-clip-l" clipPathUnits="userSpaceOnUse">
+        <path d="M 536.7 781.9 L 574.8 783.3 L 606.9 790.0 L 622.5 795.5 L 638.4 803.3 L 665.3 821.8 L 670.1 838.8 L 672.0 856.5 L 671.2 872.4 L 667.2 893.1 L 662.0 907.2 L 655.0 919.7 L 650.2 926.0 L 635.4 939.3 L 625.0 943.4 L 621.4 942.6 L 571.1 946.7 L 544.8 946.7 L 515.6 943.4 L 503.1 937.5 L 486.4 926.0 L 473.1 913.4 L 460.2 896.8 L 446.5 858.0 L 443.6 838.4 L 444.3 827.0 L 459.1 812.2 L 481.3 798.1 L 509.0 787.0 Z"/>
+      </clipPath>
+      <clipPath id="m-clip-r" clipPathUnits="userSpaceOnUse">
+        <path d="M 998.6 781.9 L 1018.9 781.9 L 1030.7 783.3 L 1061.8 792.2 L 1091.0 807.7 L 1110.2 824.7 L 1112.8 828.8 L 1110.9 851.7 L 1105.8 872.1 L 1097.6 894.2 L 1087.3 908.6 L 1073.2 923.1 L 1058.5 934.1 L 1040.7 943.4 L 1011.5 946.7 L 983.4 946.7 L 930.6 943.4 L 925.0 941.5 L 911.7 931.9 L 900.6 919.0 L 894.4 907.5 L 888.4 890.9 L 884.8 870.2 L 884.4 852.1 L 887.0 834.7 L 891.0 821.8 L 913.9 805.5 L 942.4 792.2 L 966.1 785.9 Z"/>
+      </clipPath>
+    </defs>
+    <g class="m-flip" transform="translate(1400 0) scale(-1 1)">
+    <g class="m-rig">
+      <g class="m-body">
+        <svg class="m-body-stand" x="430.00" y="1100.00" width="550.00" height="1008.00" viewBox="484 2 198 363" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+        <svg class="m-body-crouch" x="430.00" y="1100.00" width="550.00" height="1008.00" viewBox="684 2 198 363" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+      </g>
+      <g class="m-upper">
+        <g class="m-head-group">
+          <svg class="m-head" x="32.00" y="32.00" width="1333.81" height="1147.06" viewBox="2 2 480 413" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+          <g class="m-eye m-eye-l">
+            <svg x="392.02" y="748.42" width="294.57" height="206.24" viewBox="2 574 106 74" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+            <g clip-path="url(#m-clip-l)"><g class="m-iris m-iris-l"><svg x="478.32" y="786.49" width="163.36" height="187.02" viewBox="434 574 59 67" preserveAspectRatio="none"><use href="#m-atlas"/></svg></g></g>
+            <svg x="392.02" y="748.42" width="294.57" height="206.24" viewBox="110 574 106 74" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+          </g>
+          <g class="m-eye m-eye-r">
+            <svg x="869.41" y="748.42" width="294.94" height="206.24" viewBox="218 574 106 74" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+            <g clip-path="url(#m-clip-r)"><g class="m-iris m-iris-r"><svg x="914.32" y="786.49" width="163.36" height="187.02" viewBox="495 574 59 67" preserveAspectRatio="none"><use href="#m-atlas"/></svg></g></g>
+            <svg x="869.41" y="748.42" width="294.94" height="206.24" viewBox="326 574 106 74" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+          </g>
+          <g class="m-brows">
+            <svg x="367.32" y="546.62" width="346.50" height="430.50" viewBox="129 417 125 155" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+            <svg x="849.00" y="546.10" width="346.50" height="430.50" viewBox="510 417 125 155" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+          </g>
+          <g class="m-lids m-lids-half">
+            <svg x="367.32" y="546.62" width="346.50" height="430.50" viewBox="884 2 125 155" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+            <svg x="849.00" y="546.10" width="346.50" height="430.50" viewBox="256 417 125 155" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+          </g>
+          <g class="m-lids m-lids-closed">
+            <svg x="367.32" y="546.62" width="346.50" height="430.50" viewBox="2 417 125 155" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+            <svg x="849.00" y="546.10" width="346.50" height="430.50" viewBox="383 417 125 155" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+          </g>
+          <g class="m-lids m-lids-hurt" fill="none" stroke="#3b1c1c" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 474 684 Q 550 680 622 710" stroke-width="18"/>
+            <path d="M 474 832 L 624 880 L 474 924" stroke-width="26"/>
+            <path d="M 474 832 L 452 818" stroke-width="20"/>
+            <path d="M 1082 684 Q 1006 680 934 710" stroke-width="18"/>
+            <path d="M 1082 832 L 932 880 L 1082 924" stroke-width="26"/>
+            <path d="M 1082 832 L 1104 818" stroke-width="20"/>
+          </g>
+          <g class="m-mouth">
+            <g class="m-mouth-smile" fill="none" stroke="#702f2e" stroke-width="11" stroke-linecap="round">
+              <path d="M 684 1044 Q 714 1060 744 1056"/>
+              <path d="M 776 1056 Q 806 1059 836 1044"/>
+            </g>
+            <g class="m-mouth-open">
+              <path d="M 700 1034 Q 760 1042 820 1034 Q 814 1094 760 1094 Q 706 1094 700 1034 Z" fill="#b84a4d" stroke="#702f2e" stroke-width="10" stroke-linejoin="round"/>
+              <path d="M 718 1074 Q 760 1056 802 1074 Q 786 1089 760 1089 Q 734 1089 718 1074 Z" fill="#f08e8e"/>
+            </g>
+            <g class="m-mouth-hurt">
+              <ellipse cx="525" cy="992" rx="64" ry="30" fill="#ff7d78" opacity="0.28"/>
+              <ellipse cx="1015" cy="992" rx="64" ry="30" fill="#ff7d78" opacity="0.28"/>
+              <path d="M 698 1064 Q 718 1040 739 1056 Q 760 1072 781 1056 Q 802 1040 822 1064" fill="none" stroke="#702f2e" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <svg class="m-glasses" x="361.50" y="732.25" width="833.00" height="269.50" viewBox="637 417 300 97" preserveAspectRatio="none"><use href="#m-atlas"/></svg>
+        </g>
+      </g>
+    </g>
+    <g class="m-hit-area" fill="transparent">
+      <rect x="90" y="40" width="1230" height="1130" rx="460"/>
+      <rect x="430" y="1120" width="550" height="988" rx="90"/>
+    </g>
+    </g>
+  </svg>
+</div>
+<script src="{{asset "/static/mascot.js"}}" defer></script>
+{{end}}

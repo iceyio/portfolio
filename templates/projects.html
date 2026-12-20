@@ -1,0 +1,12 @@
+{{template "top" .}}
+    <section class="intro intro--wide">
+      <h1 class="enter" style="--i:0">Projects</h1>
+    </section>
+    <section>
+      <div class="cards">{{range .Projects}}{{if .Image}}{{if $.Lite}}{{template "card-lite" .}}{{else}}{{template "card" .}}{{end}}{{end}}{{end}}</div>
+    </section>
+    <section>
+      <h2>CLI, scripts &amp; systems</h2>
+      <div class="cards">{{range .Projects}}{{if not .Image}}{{if $.Lite}}{{template "card-lite" .}}{{else}}{{template "card" .}}{{end}}{{end}}{{end}}</div>
+    </section>
+{{template "bottom" .}}

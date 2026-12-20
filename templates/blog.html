@@ -1,0 +1,8 @@
+{{template "top" .}}
+    <section class="intro">
+      <h1 class="enter" style="--i:0">Blog</h1>
+    </section>
+    <section>
+      {{range .Posts}}{{template "post-row" .}}{{end}}
+    </section>
+{{template "bottom" .}}
