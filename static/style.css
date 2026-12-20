@@ -131,7 +131,9 @@ section > .cards { margin-top: 8px; }
   position: relative; display: flex; flex-direction: column; min-height: 185px;
   border: 1px solid rgba(255, 255, 255, .13); border-radius: 14px; overflow: hidden;
   background: rgba(8, 12, 20, .38);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  /* No backdrop-filter: re-blurring the fixed background behind every card on each scroll frame lagged low-end
+     GPUs, and past the top the background is already the pre-blurred hero-blur.webp. */
+  content-visibility: auto; contain-intrinsic-size: auto 185px; /* skip rendering cards that are off screen */
   transition: transform .35s cubic-bezier(.22, 1, .36, 1), border-color .25s ease, box-shadow .35s ease;
 }
 a.card { text-decoration: none; }
@@ -148,16 +150,15 @@ a.card { text-decoration: none; }
 .card:hover::after { opacity: 1; }
 .card-media {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; z-index: 0;
-  background: linear-gradient(135deg, #25508a, #142a4a 55%, #2f3d52);
-  -webkit-mask-image: linear-gradient(to bottom, #000 50%, rgba(0, 0, 0, .6) 76%, rgba(0, 0, 0, .1) 100%);
-  mask-image: linear-gradient(to bottom, #000 50%, rgba(0, 0, 0, .6) 76%, rgba(0, 0, 0, .1) 100%);
+  background: rgba(255, 255, 255, .08); /* flat placeholder until the image loads */
   transition: transform .5s cubic-bezier(.22, 1, .36, 1), filter .35s ease;
 }
 .card:hover .card-media { transform: scale(1.06); filter: brightness(1.08); }
 .card-body {
   position: relative; z-index: 2; display: flex; flex-direction: column; gap: 4px;
   margin-top: auto; padding: 32px 14px 12px; color: var(--text);
-  background: linear-gradient(to bottom, transparent 0%, rgba(8, 10, 16, .82) 32%, rgba(8, 10, 16, .95) 100%);
+  /* Also fades the image's bottom edge (a mask-image did that before, at an extra GPU pass per card). */
+  background: linear-gradient(to bottom, transparent 0%, rgba(8, 10, 16, .88) 32%, rgba(8, 10, 16, .97) 100%);
 }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .card h3 { font-size: 15px; color: #fff; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -352,9 +353,9 @@ a.card { text-decoration: none; }
 .foot-stack strong { color: #fff; font-weight: 700; }
 .foot-copy { font-size: 12.5px; color: rgba(255, 255, 255, .52); }
 
-/* Page-load entrance: the background fades up from black while .enter items rise 20px out of a blur
+/* Page-load entrance: the background fades up from black while .enter items rise 20px and fade in
    over 0.8s ease-out, staggered by --i. Pure CSS, so nothing flashes before site.js runs. */
-@keyframes enter { from { opacity: 0; transform: translateY(20px); filter: blur(8px); } }
+@keyframes enter { from { opacity: 0; transform: translateY(20px); } }
 @keyframes fade-in { from { opacity: 0; } }
 .enter { animation: enter .8s ease-out backwards; animation-delay: calc(var(--i, 0) * 120ms); }
 
@@ -470,8 +471,8 @@ a.card { text-decoration: none; }
 }
 
 /* Scroll fade-in; site.js adds .reveal (so content stays visible without JS) and .in when on screen. */
-.reveal { opacity: 0; transform: translateY(12px); filter: blur(8px); transition: opacity .6s ease-out, transform .6s ease-out, filter .6s ease-out; }
-.reveal.in { opacity: 1; transform: none; filter: none; }
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity .6s ease-out, transform .6s ease-out; }
+.reveal.in { opacity: 1; transform: none; }
 
 /* A little larger on desktop; zoom scales text, spacing and widths together. */
 @media (min-width: 768px) {
@@ -485,7 +486,7 @@ a.card { text-decoration: none; }
 }
 .lite .dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16, 18, 24, .92); }
 .lite .enter, .lite .hero-bg, .lite .scroll-cue svg { animation: none !important; }
-.lite .reveal { opacity: 1; transform: none; filter: none; transition: none; }
+.lite .reveal { opacity: 1; transform: none; transition: none; }
 .lite .card:hover, .lite .card:hover .card-media, .lite .card--link:hover .card-arrow { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
