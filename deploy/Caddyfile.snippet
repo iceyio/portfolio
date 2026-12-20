@@ -1,0 +1,9 @@
+# Append to <path-to>/Caddyfile, then reload (see deploy/README.md).
+immanuelisaiah.dev {
+    # No encode: the app already serves brotli/gzip itself.
+    reverse_proxy portfolio:8080
+}
+
+www.immanuelisaiah.dev {
+    redir https://immanuelisaiah.dev{uri} permanent
+}

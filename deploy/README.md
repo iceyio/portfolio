@@ -1,0 +1,55 @@
+# Deploying to the VPS
+
+CI (`.github/workflows/ci.yml`) runs tests on every push and PR. On push to `main` it builds the
+image, pushes `ghcr.io/iceyio/portfolio:<sha>` and `:latest`, then SSHes to the VPS and runs
+`deploy.sh <sha>`. The deploy job is skipped until the `VPS_HOST` repo variable exists.
+
+The container joins the existing Docker network named in `deploy.sh` (`NETWORK`) so the existing Caddy can
+reach it as `portfolio:8080`. No host port is published.
+
+## One-time setup
+
+1. **DNS (name.com):** `A  @  <vps-ip>` and `CNAME  www  immanuelisaiah.dev`.
+2. **GHCR:** after the first CI run, open the `portfolio` package settings on GitHub and set its
+   visibility to public, so the VPS can pull without credentials.
+3. **Brevo:** verify `immanuelisaiah.dev` as a sender domain (Brevo gives DKIM/DMARC records to
+   add at name.com). `CONTACT_FROM` must be an address on it.
+4. **VPS files:**
+   ```sh
+   mkdir -p /opt/portfolio
+   # copy deploy/deploy.sh to /opt/portfolio/deploy.sh, chmod 700
+   cat > /opt/portfolio/.env <<'ENV'
+   BREVO_API_KEY=...
+   CONTACT_FROM=hello@immanuelisaiah.dev
+   CONTACT_TO=you@example.com
+   GITHUB_TOKEN=...   # optional, raises the GitHub API rate limit
+   ENV
+   chmod 600 /opt/portfolio/.env
+   ```
+5. **Deploy key:** generate a key used only by CI (`ssh-keygen -t ed25519 -f portfolio_deploy -N ''`)
+   and add this line to `/root/.ssh/authorized_keys` on the VPS. `restrict` plus `command=` means
+   the key can only run `deploy.sh`, nothing else:
+   ```
+   restrict,command="/opt/portfolio/deploy.sh" ssh-ed25519 AAAA... portfolio-ci
+   ```
+6. **GitHub repo settings:**
+   - secret `VPS_DEPLOY_KEY`: the private key from step 5
+   - secret `VPS_KNOWN_HOSTS`: output of `ssh-keyscan -t ed25519 <vps-ip>`
+   - environment `production` (Settings, Environments)
+   - variable `VPS_HOST`: `<vps-ip>` (set this last; it turns deploys on)
+7. **Caddy:** back up the Caddyfile, append `deploy/Caddyfile.snippet`, then reload in place.
+   Reload validates first and keeps the old config if the new one is broken. Never restart the
+   Caddy container to apply this: a bad config would then take the main site down.
+   ```sh
+   cp <path-to>/Caddyfile /root/Caddyfile.bak.$(date +%F)
+   # Append with >> so the file keeps its inode: Caddy sees it through a single-file bind mount,
+   # and editors that save by replacing the file would leave the container reading the old one.
+   cat Caddyfile.snippet >> <path-to>/Caddyfile
+   docker exec <caddy-container> caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+## Rollback
+
+Re-run an older commit's `deploy` job from the Actions tab, or on the VPS:
+`/opt/portfolio/deploy.sh <older sha>`. If a new container dies within 3 seconds, `deploy.sh`
+puts the previous one back automatically.

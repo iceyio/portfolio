@@ -1,0 +1,7 @@
+.git
+.github
+.playwright-mcp
+art
+tools
+deploy
+*_test.go
