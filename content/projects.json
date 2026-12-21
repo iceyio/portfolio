@@ -13,6 +13,13 @@
     "url": "https://github.com/iceyio/ryzen-power-manager"
   },
   {
+    "title": "Portfolio",
+    "dates": "Dec 2026",
+    "summary": "This site: Go and htmx, self-hosted with Docker, Caddy, and GitHub Actions.",
+    "image": "/static/projects/portfolio.webp",
+    "url": "https://github.com/iceyio/portfolio"
+  },
+  {
     "title": "Kausap",
     "dates": "Nov 2026",
     "summary": "Multi-workspace Messenger AI chatbot platform with RAG and team inbox.",

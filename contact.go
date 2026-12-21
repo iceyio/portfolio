@@ -156,7 +156,7 @@ func sendBrevo(ctx context.Context, name, email, message string) error {
 		Subject     string              `json:"subject"`
 		TextContent string              `json:"textContent"`
 	}{
-		Sender:      map[string]string{"name": site.Name + " Portfolio", "email": from},
+		Sender:      map[string]string{"name": site.Name, "email": from},
 		To:          []map[string]string{{"email": to, "name": site.Name}},
 		ReplyTo:     map[string]string{"email": email, "name": name},
 		Subject:     fmt.Sprintf("Portfolio contact from %s", name),
