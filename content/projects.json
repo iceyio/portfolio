@@ -24,7 +24,8 @@
     "title": "Boss Mike Storefront",
     "dates": "Oct 2026",
     "summary": "Public retail and wholesale e-commerce storefront for Boss Mike Meat Trading.",
-    "image": "/static/projects/bossmike-customer.webp"
+    "image": "/static/projects/bossmike-customer.webp",
+    "url": "https://boss-mike-meat-trading.com"
   },
   {
     "title": "Boss Mike Meat Trading",

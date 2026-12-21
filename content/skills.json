@@ -43,12 +43,10 @@
   },
   {
     "category": "Backend & Databases",
-    "featured": ["Node.js", "Spring Boot", "NestJS", "PostgreSQL", "Redis"],
+    "featured": ["Node.js", "Spring Boot", "PostgreSQL", "Redis"],
     "items": [
       "Node.js",
       "Express",
-      "Fastify",
-      "NestJS",
       "Spring Boot",
       "Prisma",
       "PostgreSQL",
