@@ -1,11 +1,5 @@
 [
   {
-    "title": "Café Noire",
-    "dates": "Dec 2026",
-    "summary": "Online menu, ordering, and shop operations for a specialty coffee roastery.",
-    "image": "/static/projects/cafe-noire.webp"
-  },
-  {
     "title": "Ryzen Power Manager",
     "dates": "Dec 2026",
     "summary": "Power, thermal, and CPU tuning for AMD Ryzen APUs on Linux.",
@@ -44,6 +38,12 @@
     "summary": "Vanilla-friendly Minecraft SMP utilities plugin for Paper, Purpur, and Folia.",
     "image": "/static/projects/spiral-smp-essentials.webp",
     "url": "https://modrinth.com/plugin/spiral-smp-essentials"
+  },
+  {
+    "title": "Café Noire",
+    "dates": "Apr 2026",
+    "summary": "Online menu, ordering, and shop operations for a specialty coffee roastery.",
+    "image": "/static/projects/cafe-noire.webp"
   },
   {
     "title": "FlipIT",
@@ -103,7 +103,7 @@
   },
   {
     "title": "Library Management System",
-    "dates": "2024",
+    "dates": "Mar 2024",
     "summary": "Desktop library catalog and borrowing system built with Java Swing.",
     "image": "/static/projects/library-management-system.webp",
     "url": "https://github.com/iceyio/library-management-system"
