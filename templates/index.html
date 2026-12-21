@@ -48,15 +48,6 @@
   </ul>
 </section>
 
-<section id="blog">
-  <div class="sec-head">
-    <h2>Recent posts</h2>
-    <a class="more" href="/blog">All posts →</a>
-  </div>
-  {{range $i, $p := .Posts}}{{if lt $i 3}}{{template "post-row"
-  $p}}{{end}}{{end}}
-</section>
-
 <section id="commits">
   <div class="sec-head">
     <h2>Recent commits</h2>
@@ -76,5 +67,14 @@
   <div hx-get="/contributions" hx-trigger="load, retry" aria-live="polite">
     <p class="empty is-loading">Loading contributions…</p>
   </div>
+</section>
+
+<section id="blog">
+  <div class="sec-head">
+    <h2>Recent posts</h2>
+    <a class="more" href="/blog">All posts →</a>
+  </div>
+  {{range $i, $p := .Posts}}{{if lt $i 3}}{{template "post-row"
+  $p}}{{end}}{{end}}
 </section>
 {{template "bottom" .}}

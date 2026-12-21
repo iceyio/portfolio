@@ -218,9 +218,9 @@ func TestRoutes(t *testing.T) {
 				}
 			}
 			pi, si := strings.Index(s, `id="projects"`), strings.Index(s, `id="skills"`)
-			bi := strings.Index(s, `id="blog"`)
-			if pi < 0 || si < 0 || bi < 0 || pi > si || si > bi {
-				t.Errorf("/: expected #projects -> #skills -> #blog, got projects=%d skills=%d blog=%d", pi, si, bi)
+			bi, ci := strings.Index(s, `id="blog"`), strings.Index(s, `id="contributions"`)
+			if pi < 0 || si < 0 || bi < 0 || ci < 0 || pi > si || si > ci || ci > bi {
+				t.Errorf("/: expected #projects -> #skills -> #contributions -> #blog, got projects=%d skills=%d contributions=%d blog=%d", pi, si, ci, bi)
 			}
 		}
 		if c.path == "/projects" {
