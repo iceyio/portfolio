@@ -11,7 +11,7 @@
   const PAGES = {
     home: {
       greet: ["Hey! Welcome 👋", "Hi there! Scroll around~"],
-      hover: ["Check out the projects!", "Scrolling along with you~", "Click me… gently!", "Built with Go + htmx!", "Need anything?"],
+      hover: ["Check out the projects!", "Scrolling along with you~", "Click or drag me!", "Built with Go + htmx!", "Need anything?"],
     },
     projects: {
       greet: ["Here's everything I built!", "Pick a project to explore~"],
@@ -19,17 +19,20 @@
     },
     skills: {
       greet: ["Tools of the trade!", "Always learning more~"],
-      hover: ["From Rust to React!", "Full-stack + AI + Linux~", "Click me… gently!"],
+      hover: ["From Rust to React!", "Full-stack + AI + Linux~", "Click or drag me!"],
     },
     blog: {
       greet: ["Notes & dev thoughts!", "Grab a coffee and read~"],
-      hover: ["Pick a post to read!", "Fresh dev notes here~", "Short reads, no fluff!", "Click me… gently!"],
+      hover: ["Pick a post to read!", "Fresh dev notes here~", "Short reads, no fluff!", "Click or drag me!"],
     },
   };
   const path = location.pathname;
   const pageKey = path === "/projects" ? "projects" : path === "/skills" ? "skills" : path === "/blog" ? "blog" : "home";
   const pageCopy = PAGES[pageKey];
   const HURT = ["Ow!! Hey!", "Watch the glasses! > <", "Bonk! That hurt!", "Ouch, easy there!", "Oof! > <"];
+  const GRAB = ["Whoa!! Put me down!", "Hey, watch the glasses!", "I'm not a plushie!!", "Waaah, too high!"];
+  const DROP = ["Oof, soft landing!", "Ooh, nice view here~", "New spot, I like it!", "Safe and sound!"];
+  const FLING = ["Waaaaah!! See ya—", "Okay okay, I'll leave!!", "Wheeeeee—!", "Team Rocket blasting off—"];
   const SECTIONS = [
     ["#projects", "Ooh, check these out!"],
     ["#skills", "Tools I build with daily~"],
@@ -40,13 +43,17 @@
   for (const el of document.querySelectorAll(".mascot")) mascot(el);
 
   const PROX = 240;
+  const HOLD_MS = 180;
+  const DRAG_PX = 8;
+  const FLING_SPEED = 950;
+  const EDGE_FLING_SPEED = 650;
+  const GRAVITY_DROP = 2600;
+  const GRAVITY_FLING = 1900;
 
   function mascot(el) {
     const d = el.dataset;
     const atlas = el.querySelector("#m-atlas");
-
-    const flipped = Boolean(el.querySelector(".m-flip"));
-    const sx = flipped ? -1 : 1;
+    const flipGroup = el.querySelector(".m-flip");
     const headGroup = el.querySelector(".m-head-group");
     const irisL = el.querySelector(".m-iris-l");
     const irisR = el.querySelector(".m-iris-r");
@@ -58,50 +65,85 @@
     const cs = getComputedStyle(el);
     const nums = (s) => s.trim().split(/\s+/).map(Number);
     const rawHit = cs.getPropertyValue("--hit").split(",").map(nums);
-    const HIT = rawHit.map(([a, b, c, e]) => (flipped ? [1 - c, b, 1 - a, e] : [a, b, c, e]));
     const rawEyes = nums(cs.getPropertyValue("--eyes"));
-    const EYES = flipped ? [1 - rawEyes[0], rawEyes[1]] : rawEyes;
     const NECK = nums(cs.getPropertyValue("--neck"));
 
-    let rect = el.getBoundingClientRect();
+    let facingRight = false;
+    let sx = -1;
+    let HIT = rawHit.map(([a, b, c, e]) => [1 - c, b, 1 - a, e]);
+    let EYES = [1 - rawEyes[0], rawEyes[1]];
+
+    const applyFacing = () => {
+      if (flipGroup) flipGroup.setAttribute("transform", facingRight ? "" : "translate(1400 0) scale(-1 1)");
+      el.classList.toggle("is-facing-right", facingRight);
+      if (bubble) bubble.classList.toggle("is-left", facingRight);
+      sx = facingRight ? 1 : -1;
+      HIT = facingRight ? rawHit : rawHit.map(([a, b, c, e]) => [1 - c, b, 1 - a, e]);
+      EYES = facingRight ? rawEyes : [1 - rawEyes[0], rawEyes[1]];
+    };
+    applyFacing();
+
+    let state = "idle"; // "idle" | "held" | "falling" | "flung" | "dismissed"
+    let posX = 0, posY = 0, vx = 0, vy = 0;
+    let swingAngle = 0, swingVel = 0, flingRot = 0, flingSpin = 0;
+    let minX = -200, maxX = 0;
+    let baseRect = el.getBoundingClientRect();
+    let rect = baseRect;
+
+    const getLiveRect = () => ({
+      left: baseRect.left + posX,
+      right: baseRect.right + posX,
+      top: baseRect.top + posY,
+      bottom: baseRect.bottom + posY,
+      width: baseRect.width,
+      height: baseRect.height,
+    });
+
+    const applyPos = () => {
+      el.style.transform = (posX || posY) ? `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0)` : "";
+      rect = getLiveRect();
+    };
+
+    const syncFacing = () => {
+      const cx = rect.left + rect.width * 0.5;
+      if (cx < innerWidth * 0.42 && !facingRight) {
+        facingRight = true;
+        applyFacing();
+      } else if (cx > innerWidth * 0.58 && facingRight) {
+        facingRight = false;
+        applyFacing();
+      }
+    };
+
+    const measureBase = () => {
+      if (state === "dismissed") return;
+      el.style.transform = "";
+      baseRect = el.getBoundingClientRect();
+      minX = Math.min(0, -(baseRect.left - 8));
+      maxX = Math.max(minX, innerWidth - baseRect.right - 8);
+      if (state === "idle") {
+        posX = clamp(posX, minX, maxX);
+        posY = 0;
+      }
+      applyPos();
+      if (state === "idle") syncFacing();
+    };
+
     let resizeRaf = 0;
-    const updateRect = () => {
+    const onResize = () => {
       if (resizeRaf) return;
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = 0;
-        rect = el.getBoundingClientRect();
+        measureBase();
       });
     };
-    addEventListener("resize", updateRect, { passive: true });
+    addEventListener("resize", onResize, { passive: true });
 
     let ptr = null;
     let near = false, over = false, visible = true, raf = 0, last = 0, ready = false;
     const cur = { px: 0, py: 0, hx: 0, hy: 0, hr: 0 };
     const tgt = { ...cur };
     let lastHead = "", lastIris = "";
-
-    // Defer atlas image download until idle after first paint.
-    const revealMascot = () => {
-      if (ready) return;
-      ready = true;
-      el.classList.remove("is-loading");
-      if (!reduce) el.classList.add("m-idle");
-      rect = el.getBoundingClientRect();
-      setTimeout(() => { if (visible && !document.hidden) say(pick(pageCopy.greet, "g"), { ms: 3400, prio: 0 }); }, 600);
-    };
-    if (atlas && atlas.dataset.src) {
-      const hydrate = () => {
-        atlas.addEventListener("load", revealMascot, { once: true });
-        atlas.addEventListener("error", () => el.remove(), { once: true });
-        atlas.setAttribute("href", atlas.dataset.src);
-        atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", atlas.dataset.src);
-        setTimeout(revealMascot, 1200);
-      };
-      if ("requestIdleCallback" in window) requestIdleCallback(hydrate, { timeout: 600 });
-      else setTimeout(hydrate, 150);
-    } else {
-      revealMascot();
-    }
 
     // --- chat bubble controller
     const lastPick = {};
@@ -115,7 +157,7 @@
 
     let bubbleTok = 0, bubblePrio = 0, bubbleTimer = 0, lastHoverBubble = -Infinity;
     function say(text, { ms = 3000, prio = 0, hurt = false } = {}) {
-      if (!ready || !bubble || !bubbleText || prio < bubblePrio) return;
+      if (!ready || state === "dismissed" || !bubble || !bubbleText || prio < bubblePrio) return;
       const tok = ++bubbleTok;
       bubblePrio = prio;
       clearTimeout(bubbleTimer);
@@ -133,52 +175,131 @@
       }, ms);
     }
 
-    // --- eyes & mouth expressions with priority (hurt reaction prio 2 beats blink prio 1 & hover prio 0)
-    let eyeTok = 0, eyePrio = 0;
+    // --- pose, eyes & mouth expressions with priority
+    let poseTok = 0, posePrio = 0, poseTimer = 0;
+    function setPose(pose, { ms = 0, prio = 0, wave = false } = {}) {
+      if (prio < posePrio) return;
+      const tok = ++poseTok;
+      posePrio = prio;
+      clearTimeout(poseTimer);
+      d.pose = pose;
+      el.classList.toggle("m-wave", wave && pose === "wave" && !reduce);
+      if (ms > 0) {
+        poseTimer = setTimeout(() => {
+          if (tok !== poseTok) return;
+          posePrio = 0;
+          if (state === "idle") {
+            d.pose = "stand";
+            el.classList.remove("m-wave");
+          }
+        }, ms);
+      } else if (pose === "stand") {
+        posePrio = 0;
+      }
+    }
+
+    let eyeTok = 0, eyePrio = 0, eyeTimer = 0;
     function eyes(frames, prio) {
       if (prio < eyePrio) return;
       const tok = ++eyeTok;
       eyePrio = prio;
+      clearTimeout(eyeTimer);
       const step = (i) => {
-        if (tok !== eyeTok) return;
-        const [state, ms] = frames[i];
-        d.eyes = state;
-        if (ms) setTimeout(() => step(i + 1), ms);
+        if (tok !== eyeTok || state === "dismissed") return;
+        const [eyeState, ms] = frames[i];
+        d.eyes = eyeState;
+        if (ms) eyeTimer = setTimeout(() => step(i + 1), ms);
         else eyePrio = 0;
       };
       step(0);
     }
 
-    let mouthTok = 0, mouthLocked = false;
+    let mouthTok = 0, mouthLocked = false, mouthTimer = 0;
     function syncMouth() {
       if (!mouthLocked) d.mouth = over ? "open" : "smile";
     }
-    function hurtMouth(ms) {
+    function lockMouth(shape, ms) {
       const tok = ++mouthTok;
       mouthLocked = true;
-      d.mouth = "hurt";
-      setTimeout(() => {
-        if (tok !== mouthTok) return;
-        mouthLocked = false;
-        syncMouth();
-      }, ms);
+      clearTimeout(mouthTimer);
+      d.mouth = shape;
+      if (ms > 0) {
+        mouthTimer = setTimeout(() => {
+          if (tok !== mouthTok) return;
+          mouthLocked = false;
+          syncMouth();
+        }, ms);
+      }
+    }
+
+    function playWave(ms = 1600, prio = 0) {
+      if (state !== "idle") return;
+      setPose("wave", { ms, prio, wave: true });
+      eyes([["happy", ms], ["open"]], 1);
+      if (!mouthLocked) lockMouth("open", Math.min(ms, 900));
     }
 
     let blinkTimer = 0;
     const scheduleBlink = (delay) => {
       clearTimeout(blinkTimer);
-      if (document.hidden) return;
+      if (document.hidden || state === "dismissed") return;
       blinkTimer = setTimeout(() => {
-        if (ready && visible && !document.hidden) eyes([["half", 50], ["closed", 70], ["half", 50], ["open"]], 1);
+        if (ready && visible && !document.hidden && state === "idle") {
+          eyes([["half", 50], ["closed", 70], ["half", 50], ["open"]], 1);
+        }
         scheduleBlink(2500 + Math.random() * 3500);
       }, delay);
     };
     scheduleBlink(1800 + Math.random() * 2000);
 
+    let fidgetTimer = 0;
+    const scheduleFidget = (delay) => {
+      clearTimeout(fidgetTimer);
+      if (document.hidden || state === "dismissed" || reduce) return;
+      fidgetTimer = setTimeout(() => {
+        if (ready && visible && !document.hidden && state === "idle" && !over) {
+          if (Math.random() < 0.6) playWave(1500, 0);
+          else eyes([["half", 1100], ["open"]], 1);
+        }
+        scheduleFidget(10000 + Math.random() * 8000);
+      }, delay);
+    };
+    scheduleFidget(9000 + Math.random() * 6000);
+
+    // Defer atlas image download until idle after first paint.
+    const revealMascot = () => {
+      if (ready || state === "dismissed") return;
+      ready = true;
+      el.classList.remove("is-loading");
+      if (!reduce) el.classList.add("m-idle");
+      measureBase();
+      setTimeout(() => {
+        if (visible && !document.hidden && state === "idle") {
+          playWave(1600, 0);
+          say(pick(pageCopy.greet, "g"), { ms: 3400, prio: 0 });
+        }
+      }, 600);
+    };
+    if (atlas && atlas.dataset.src) {
+      const hydrate = () => {
+        atlas.addEventListener("load", revealMascot, { once: true });
+        atlas.addEventListener("error", () => el.remove(), { once: true });
+        atlas.setAttribute("href", atlas.dataset.src);
+        atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", atlas.dataset.src);
+        setTimeout(revealMascot, 1200);
+      };
+      if ("requestIdleCallback" in window) requestIdleCallback(hydrate, { timeout: 600 });
+      else setTimeout(hydrate, 150);
+    } else {
+      revealMascot();
+    }
+
     // --- scroll section reactions (one-shot per section)
+    let secIO = null;
     if ("IntersectionObserver" in window) {
       const seen = new Set();
-      const secIO = new IntersectionObserver((entries) => {
+      secIO = new IntersectionObserver((entries) => {
+        if (state !== "idle") return;
         for (const e of entries) {
           if (!e.isIntersecting) continue;
           const match = SECTIONS.find(([sel]) => e.target.matches(sel));
@@ -195,10 +316,10 @@
       }
     }
 
-    // --- pointer -> targets (uses cached rect since .mascot is position: fixed)
+    // --- pointer -> head & eye targets
     function aim(r) {
       const wasOver = over;
-      if (!ptr || !r.width || !r.height) {
+      if (state !== "idle" || !ptr || !r.width || !r.height) {
         near = over = false;
         for (const k in tgt) tgt[k] = 0;
       } else {
@@ -220,7 +341,7 @@
       }
       if (over !== wasOver) {
         syncMouth();
-        if (over) {
+        if (over && state === "idle") {
           const now = performance.now();
           if (now - lastHoverBubble > 3500) {
             lastHoverBubble = now;
@@ -244,66 +365,336 @@
       }
     }
 
+    // --- cleanup on fling-dismissal (returns on page reload or navigation)
+    let visIO = null;
+    const onWinPointerMove = (e) => {
+      if (e.pointerType === "touch") return;
+      ptr = [e.clientX, e.clientY];
+      if (state === "idle") wake();
+    };
+    const onWinMouseOut = (e) => {
+      if (!e.relatedTarget) {
+        ptr = null;
+        if (state === "idle") wake();
+      }
+    };
+
+    function dismiss() {
+      if (state === "dismissed") return;
+      state = "dismissed";
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      clearTimeout(blinkTimer);
+      clearTimeout(fidgetTimer);
+      clearTimeout(holdTimer);
+      clearTimeout(bubbleTimer);
+      clearTimeout(poseTimer);
+      clearTimeout(eyeTimer);
+      clearTimeout(mouthTimer);
+      if (secIO) secIO.disconnect();
+      if (visIO) visIO.disconnect();
+      removeEventListener("resize", onResize);
+      if (finePointer) {
+        removeEventListener("pointermove", onWinPointerMove);
+        removeEventListener("mouseout", onWinMouseOut);
+      }
+      document.removeEventListener("visibilitychange", onVisibility);
+      el.remove();
+    }
+
+    function landOnFloor() {
+      state = "idle";
+      posY = 0;
+      vx = 0;
+      vy = 0;
+      swingAngle = 0;
+      swingVel = 0;
+      el.classList.remove("is-falling", "is-held");
+      rig.removeAttribute("transform");
+      posX = clamp(posX, minX, maxX);
+      applyPos();
+      syncFacing();
+      mouthLocked = false;
+      eyePrio = 0;
+      posePrio = 0;
+      setPose("stand", { prio: 0 });
+      syncMouth();
+      if (!reduce) {
+        el.classList.remove("m-land");
+        void rig.getBoundingClientRect();
+        el.classList.add("m-land");
+      }
+      eyes([["happy", 700], ["open"]], 1);
+      say(pick(DROP, "drop"), { ms: 2400, prio: 2 });
+      wake();
+    }
+
     function frame(now) {
       raf = 0;
+      if (state === "dismissed") return;
       const dt = Math.min(64, now - (last || now - 16));
+      const dtSec = dt / 1000;
       last = now;
-      aim(rect);
-      const k = reduce ? 1 : 1 - Math.exp(-dt / 90);
-      let moving = false;
-      for (const key in cur) {
-        cur[key] += (tgt[key] - cur[key]) * k;
-        if (Math.abs(tgt[key] - cur[key]) > 0.002) moving = true;
-        else cur[key] = tgt[key];
+
+      let keepRunning = false;
+
+      if (state === "held") {
+        if (!reduce) {
+          const accel = -65 * swingAngle - 6.5 * swingVel;
+          swingVel += accel * dtSec;
+          swingAngle = clamp(swingAngle + swingVel * dtSec, -36, 36);
+          if (Math.abs(swingAngle) >= 35.9) swingVel *= -0.25;
+          rig.setAttribute("transform", `rotate(${(sx * swingAngle).toFixed(2)} 700 260)`);
+        }
+        applyPos();
+        aim(rect);
+        keepRunning = true;
+      } else if (state === "falling") {
+        vy += GRAVITY_DROP * dtSec;
+        posX += vx * dtSec;
+        posY += vy * dtSec;
+        vx *= Math.exp(-3.5 * dtSec);
+        if (posX < minX) {
+          posX = minX;
+          vx = Math.abs(vx) * 0.35;
+        } else if (posX > maxX) {
+          posX = maxX;
+          vx = -Math.abs(vx) * 0.35;
+        }
+        if (!reduce && Math.abs(swingAngle) > 0.05) {
+          swingAngle *= Math.exp(-12 * dtSec);
+          rig.setAttribute("transform", `rotate(${(sx * swingAngle).toFixed(2)} 700 260)`);
+        }
+        if (posY >= 0) {
+          landOnFloor();
+          return;
+        }
+        applyPos();
+        keepRunning = true;
+      } else if (state === "flung") {
+        vy += GRAVITY_FLING * dtSec;
+        posX += vx * dtSec;
+        posY += vy * dtSec;
+        flingRot += flingSpin * dtSec;
+        applyPos();
+        if (!reduce) {
+          rig.setAttribute("transform", `rotate(${(sx * flingRot).toFixed(1)} 700 1050)`);
+        }
+        if (
+          rect.right < -120 || rect.left > innerWidth + 120 ||
+          rect.bottom < -120 || rect.top > innerHeight + 120
+        ) {
+          dismiss();
+          return;
+        }
+        keepRunning = true;
+      } else {
+        aim(rect);
+        const k = reduce ? 1 : 1 - Math.exp(-dt / 90);
+        for (const key in cur) {
+          cur[key] += (tgt[key] - cur[key]) * k;
+          if (Math.abs(tgt[key] - cur[key]) > 0.002) keepRunning = true;
+          else cur[key] = tgt[key];
+        }
+        applyTransforms();
       }
-      applyTransforms();
-      if (moving && visible && !document.hidden) raf = requestAnimationFrame(frame);
-      else last = 0;
+
+      if (keepRunning && !document.hidden && (visible || state === "flung")) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        last = 0;
+      }
     }
-    const wake = () => { if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame); };
+
+    const wake = () => {
+      if (!raf && state !== "dismissed" && !document.hidden && (visible || state === "flung")) {
+        raf = requestAnimationFrame(frame);
+      }
+    };
 
     if (finePointer) {
-      addEventListener("pointermove", (e) => {
-        if (e.pointerType === "touch") return;
-        ptr = [e.clientX, e.clientY];
-        wake();
-      }, { passive: true });
-      addEventListener("mouseout", (e) => { if (!e.relatedTarget) { ptr = null; wake(); } });
+      addEventListener("pointermove", onWinPointerMove, { passive: true });
+      addEventListener("mouseout", onWinMouseOut);
     }
 
-    const onClick = (e) => {
-      const r = el.getBoundingClientRect();
-      rect = r;
-      const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-      if (!HIT.some(([a, b, c, f]) => fx >= a && fx <= c && fy >= b && fy <= f)) return;
+    // --- unified tap / hold / drag / drop / fling pointer controller
+    let activePid = null, holdTimer = 0;
+    let downX = 0, downY = 0, startPosX = 0, startPosY = 0, prevMoveX = 0;
+    let samples = [];
+
+    const onTap = () => {
+      posePrio = 0;
+      setPose("stand", { prio: 0 });
       eyes([["hurt", 650], ["open"]], 2);
-      hurtMouth(650);
+      lockMouth("hurt", 650);
       say(pick(HURT, "c"), { ms: 2000, prio: 2, hurt: true });
       if (!reduce) {
-        el.classList.remove("m-bounce");
+        el.classList.remove("m-bounce", "m-land");
         void rig.getBoundingClientRect();
         el.classList.add("m-bounce");
       }
     };
-    (hitArea || el).addEventListener("pointerdown", onClick);
-    rig.addEventListener("animationend", (e) => {
-      if (e.animationName === "m-jump") el.classList.remove("m-bounce");
-    });
 
-    document.addEventListener("visibilitychange", () => {
-      const off = !visible || document.hidden;
-      el.classList.toggle("m-off", off);
-      if (document.hidden) clearTimeout(blinkTimer);
-      else {
-        scheduleBlink(1500 + Math.random() * 2000);
+    const startHold = () => {
+      clearTimeout(holdTimer);
+      holdTimer = 0;
+      if (state === "held" || state === "flung" || state === "dismissed") return;
+      state = "held";
+      el.classList.remove("m-bounce", "m-land", "m-wave", "is-falling");
+      el.classList.add("is-held");
+      posePrio = 2;
+      eyePrio = 2;
+      clearTimeout(poseTimer);
+      clearTimeout(eyeTimer);
+      d.pose = "dangle";
+      d.eyes = "wide";
+      lockMouth("surprised", 0);
+      for (const k in cur) cur[k] = tgt[k] = 0;
+      applyTransforms();
+      say(pick(GRAB, "grab"), { ms: 2400, prio: 2 });
+      wake();
+    };
+
+    const releaseHold = (now) => {
+      el.classList.remove("is-held");
+      while (samples.length && now - samples[0].t > 110) samples.shift();
+      let rvx = 0, rvy = 0;
+      if (samples.length >= 2 && now - samples[samples.length - 1].t <= 90) {
+        const first = samples[0], lastSample = samples[samples.length - 1];
+        const dtSec = (lastSample.t - first.t) / 1000;
+        if (dtSec >= 0.008) {
+          rvx = clamp((lastSample.x - first.x) / dtSec, -3600, 3600);
+          rvy = clamp((lastSample.y - first.y) / dtSec, -3600, 3600);
+        }
+      }
+      const speed = Math.hypot(rvx, rvy);
+      const nearEdgeOut =
+        (rect.left < 60 && rvx < -250) ||
+        (rect.right > innerWidth - 60 && rvx > 250) ||
+        (rect.top < 60 && rvy < -250);
+      const straightDownIntoFloor = rvy > 0 && Math.abs(rvx) < Math.abs(rvy) * 0.7 && posY > -220;
+
+      if (!straightDownIntoFloor && (speed >= FLING_SPEED || (nearEdgeOut && speed >= EDGE_FLING_SPEED))) {
+        state = "flung";
+        el.classList.add("is-flung");
+        vx = rvx;
+        vy = rvy;
+        flingRot = swingAngle;
+        flingSpin = reduce ? 0 : clamp(rvx * 0.45, -720, 720);
+        d.pose = "dangle";
+        d.eyes = "hurt";
+        lockMouth("surprised", 0);
+        say(pick(FLING, "fling"), { ms: 1400, prio: 3 });
         wake();
+        return;
+      }
+
+      if (posY >= 0) {
+        landOnFloor();
+        return;
+      }
+      state = "falling";
+      el.classList.add("is-falling");
+      vx = clamp(rvx * 0.3, -450, 450);
+      vy = clamp(rvy * 0.3, -600, 600);
+      wake();
+    };
+
+    const target = hitArea || el;
+
+    target.addEventListener("pointerdown", (e) => {
+      if (!ready || state === "flung" || state === "dismissed") return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const r = getLiveRect();
+      rect = r;
+      const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+      if (!HIT.some(([a, b, c, f]) => fx >= a && fx <= c && fy >= b && fy <= f)) return;
+
+      activePid = e.pointerId;
+      try { target.setPointerCapture(e.pointerId); } catch {}
+      downX = prevMoveX = e.clientX;
+      downY = e.clientY;
+      startPosX = posX;
+      startPosY = posY;
+      samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+      clearTimeout(holdTimer);
+
+      if (state === "falling") {
+        startHold();
+      } else {
+        holdTimer = setTimeout(startHold, HOLD_MS);
       }
     });
 
-    new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      el.classList.toggle("m-off", !visible || document.hidden);
+    target.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== activePid) return;
+      const now = performance.now();
+      const dx = e.clientX - downX, dy = e.clientY - downY;
+
+      if (state !== "held") {
+        if (Math.hypot(dx, dy) < DRAG_PX) return;
+        startHold();
+      }
+
+      const stepDx = e.clientX - prevMoveX;
+      prevMoveX = e.clientX;
+      posX = startPosX + dx;
+      posY = startPosY + dy;
+      if (!reduce) swingVel = clamp(swingVel + clamp(stepDx * 2.4, -220, 220), -420, 420);
+
+      samples.push({ x: e.clientX, y: e.clientY, t: now });
+      while (samples.length > 10 || (samples.length && now - samples[0].t > 120)) samples.shift();
+
+      applyPos();
       wake();
-    }).observe(el);
+    });
+
+    const endPointer = (e, cancelled) => {
+      if (e.pointerId !== activePid) return;
+      activePid = null;
+      clearTimeout(holdTimer);
+      holdTimer = 0;
+      try { target.releasePointerCapture(e.pointerId); } catch {}
+
+      if (state === "held") {
+        releaseHold(performance.now());
+      } else if (!cancelled && state === "idle") {
+        onTap();
+      }
+      samples = [];
+    };
+
+    target.addEventListener("pointerup", (e) => endPointer(e, false));
+    target.addEventListener("pointercancel", (e) => endPointer(e, true));
+
+    rig.addEventListener("animationend", (e) => {
+      if (e.animationName === "m-jump") el.classList.remove("m-bounce");
+      else if (e.animationName === "m-land-rig") el.classList.remove("m-land");
+    });
+
+    function onVisibility() {
+      const off = !visible || document.hidden;
+      if (state !== "flung") el.classList.toggle("m-off", off);
+      if (document.hidden) {
+        clearTimeout(blinkTimer);
+        clearTimeout(fidgetTimer);
+      } else {
+        if (state === "flung") {
+          dismiss();
+          return;
+        }
+        scheduleBlink(1500 + Math.random() * 2000);
+        scheduleFidget(8000 + Math.random() * 6000);
+        wake();
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+
+    visIO = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (state === "idle") el.classList.toggle("m-off", !visible || document.hidden);
+      wake();
+    });
+    visIO.observe(el);
   }
 })();

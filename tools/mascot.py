@@ -46,7 +46,7 @@ WHITE = {"l": (183.5, 317.5), "r": (140, 318)}
 SOCK_CROP = {"l": "797x558+285+124", "r": "798x558+1605+124"}
 SOCK_WHITE = {"l": (454.5, 356), "r": (342.5, 356)}  # eye-white centre inside the socket crop
 IRIS_CROP = {"l": "442x506+551+882", "r": "442x506+1694+882"}
-LIDS = {"half": (0, 2), "closed": (0, 4)}  # left column; right is col + 1
+LIDS = {"half": (0, 2), "closed": (0, 4), "wide": (1, 2), "happy": (1, 4)}  # left column; right is col + 1
 BROW = {"l": (0, 0), "r": (0, 1)}  # open frame; its brow ends at window row 142, lashes start below 160
 BROW_H = 160
 
@@ -84,6 +84,21 @@ def single(src, crop, scale, tmp, name, extra=()):
         os.path.join(ART, src), "-crop", crop, "+repage", *extra,
         "-resize", f"{round(w * scale * K)}x{round(h * scale * K)}!",
     ], tmp, name)
+
+
+def body_pose(src, tmp, name):
+    """Tight-crop a wider body pose sprite within stage bounds so outstretched arms aren't clipped."""
+    arr = np.array(Image.open(os.path.join(ART, src)).convert("RGBA"))
+    ys, xs = np.where(arr[:, :, 3] > 10)
+    pad = 8
+    sx0, sy0, sw, sh = STAGE
+    x0 = max(sx0, int(xs.min()) - pad)
+    y0 = max(sy0, int(ys.min()) - pad)
+    x1 = min(sx0 + sw, int(xs.max()) + 1 + pad)
+    y1 = min(sy0 + sh, int(ys.max()) + 1 + pad)
+    box = (x0, y0, x1 - x0, y1 - y0)
+    crop = f"{box[2]}x{box[3]}+{box[0]}+{box[1]}"
+    return single(src, crop, 1, tmp, name), box
 
 
 def inpaint_head(tmp):
@@ -279,6 +294,9 @@ def main():
         body_crop = f"{bw}x{bh}+{bx}+{by}"
         sprites.append(("body-stand", single("body-stand.png", body_crop, 1, tmp, "body-stand"), BODY_BOX))
         sprites.append(("body-crouch", single("body-crouch.png", body_crop, 1, tmp, "body-crouch"), BODY_BOX))
+        for pose in ("body-wave", "body-startled", "body-dangle"):
+            p, box = body_pose(f"{pose}.png", tmp, pose)
+            sprites.append((pose, p, box))
 
         head_box = (*HEAD_AT, HEAD_CROP[2] * HEAD_S, HEAD_CROP[3] * HEAD_S)
         sprites.append(("head", inpaint_head(tmp), head_box))
