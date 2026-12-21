@@ -20,7 +20,7 @@
   },
   {
     "category": "Frontend",
-    "featured": ["React", "Next.js", "Tailwind CSS"],
+    "featured": ["React", "Next.js", "TanStack", "Tailwind CSS"],
     "items": [
       "React",
       "Next.js",
@@ -43,7 +43,14 @@
   },
   {
     "category": "Backend & Databases",
-    "featured": ["Node.js", "Spring Boot", "PostgreSQL", "Redis"],
+    "featured": [
+      "Node.js",
+      "Express",
+      "Spring Boot",
+      "PostgreSQL",
+      "Redis",
+      "gRPC"
+    ],
     "items": [
       "Node.js",
       "Express",
@@ -73,7 +80,7 @@
   },
   {
     "category": "AI & Machine Learning",
-    "featured": ["PyTorch", "TensorFlow", "LangChain", "OpenAI"],
+    "featured": ["PyTorch", "TensorFlow", "LangChain"],
     "items": [
       "PyTorch",
       "TensorFlow",
@@ -115,7 +122,7 @@
   },
   {
     "category": "Security & Identity",
-    "featured": ["Auth0", "AWS IAM"],
+    "featured": [],
     "items": [
       "Spring Security",
       "JWT",
