@@ -33,10 +33,32 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // HTML documents & HTMX read fragments: Stale-While-Revalidate.
+  // HTML document navigations: Network-First so templates & fingerprinted asset URLs never skew.
   const isNav = req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html");
+  if (isNav) {
+    e.respondWith(
+      caches.open(CACHE).then(async (cache) => {
+        try {
+          const res = await fetch(req, { cache: "no-cache" });
+          if (res && res.ok && !/no-store/.test(res.headers.get("cache-control") || "")) {
+            cache.put(req, res.clone());
+          }
+          if (res) return res;
+        } catch {}
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        return new Response(OFFLINE_HTML, {
+          status: 503,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      })
+    );
+    return;
+  }
+
+  // HTMX read fragments: Stale-While-Revalidate.
   const isFrag = url.pathname === "/commits" || url.pathname === "/contributions";
-  if (isNav || isFrag) {
+  if (isFrag) {
     e.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const cached = await cache.match(req);
@@ -52,12 +74,6 @@ self.addEventListener("fetch", (e) => {
         }
         const net = await update;
         if (net) return net;
-        if (isNav) {
-          return new Response(OFFLINE_HTML, {
-            status: 503,
-            headers: { "Content-Type": "text/html; charset=utf-8" },
-          });
-        }
         return new Response("", { status: 503 });
       })
     );

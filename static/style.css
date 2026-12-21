@@ -387,11 +387,12 @@ a.card { text-decoration: none; }
   position: fixed; right: 20px; bottom: 10px; z-index: 9;
   height: var(--mascot-size, 220px);
   pointer-events: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
   transition: opacity .35s ease;
 }
 .mascot.is-loading { opacity: 0; }
-.m-stage { display: block; width: 100%; height: 100%; overflow: visible; }
-.m-hit-area { pointer-events: auto; cursor: grab; touch-action: none; }
+.m-stage { display: block; width: 100%; height: 100%; overflow: visible; -webkit-tap-highlight-color: transparent; outline: none; }
+.m-hit-area { pointer-events: auto; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; outline: none; }
 .mascot.is-held .m-hit-area { cursor: grabbing; }
 .m-rig, .m-body, .m-upper { transform-box: view-box; }
 .m-rig { transform-origin: 705px 2108px; }
@@ -399,7 +400,7 @@ a.card { text-decoration: none; }
 
 /* Body pose, eye & mouth expression visibility */
 .m-body > svg, .m-lids, .m-mouth > g { visibility: hidden; }
-.mascot[data-pose="stand"] .m-body-stand { visibility: visible; }
+.mascot:is([data-pose="stand"], :not([data-pose])) .m-body-stand { visibility: visible; }
 .mascot[data-pose="crouch"] .m-body-crouch { visibility: visible; }
 .mascot[data-pose="wave"] .m-body-wave { visibility: visible; }
 .mascot[data-pose="startled"] .m-body-startled { visibility: visible; }
@@ -418,8 +419,8 @@ a.card { text-decoration: none; }
 /* Synchronized idle breathing: upper body lifts smoothly with chest expansion. */
 @keyframes m-breathe { 50% { translate: 0 -5px; } }
 @keyframes m-breathe-body { 50% { transform: scaleY(1.006); } }
-.m-idle:not(.is-held):not(.is-falling):not(.is-flung):not(.m-bounce):not(.m-land) .m-upper { animation: m-breathe 3.6s ease-in-out infinite; }
-.m-idle:not(.is-held):not(.is-falling):not(.is-flung):not(.m-bounce):not(.m-land) .m-body { animation: m-breathe-body 3.6s ease-in-out infinite; }
+.m-idle:not(.is-held):not(.is-flung):not(.m-bounce):not(.m-land) .m-upper { animation: m-breathe 3.6s ease-in-out infinite; }
+.m-idle:not(.is-held):not(.is-flung):not(.m-bounce):not(.m-land) .m-body { animation: m-breathe-body 3.6s ease-in-out infinite; }
 
 /* Click reaction: recoil crouch, startled hands-up hop, and knee-bend landing. */
 @keyframes m-jump {
@@ -466,7 +467,7 @@ a.card { text-decoration: none; }
   25% { transform: rotate(-2.2deg); }
   75% { transform: rotate(2.2deg); }
 }
-.mascot.m-wave:not(.is-held):not(.is-falling):not(.is-flung):not(.m-bounce):not(.m-land) .m-rig {
+.mascot.m-wave:not(.is-held):not(.is-flung):not(.m-bounce):not(.m-land) .m-rig {
   animation: m-wave-sway .55s ease-in-out infinite;
 }
 @keyframes m-flail {
@@ -501,6 +502,15 @@ a.card { text-decoration: none; }
 }
 .m-bubble.is-left { right: auto; left: 14px; transform-origin: 18% 100%; }
 .m-bubble.is-left::after { right: auto; left: 26px; }
+.m-bubble.is-below { bottom: auto; top: calc(100% + 4px); transform-origin: 82% 0%; transform: translateY(-10px) scale(.72); }
+.m-bubble.is-below.is-left { transform-origin: 18% 0%; }
+.m-bubble.is-below::after {
+  bottom: auto; top: -5px;
+  border-right: 0; border-bottom: 0;
+  border-left: 1px solid rgba(0, 0, 0, .08);
+  border-top: 1px solid rgba(0, 0, 0, .08);
+  border-bottom-right-radius: 0; border-top-left-radius: 2px;
+}
 .m-bubble.is-open { opacity: 1; transform: translateY(0) scale(1); animation: m-bubble-float 3s ease-in-out .38s infinite; }
 .m-bubble.is-pop { animation: m-bubble-pop .32s cubic-bezier(.34, 1.56, .64, 1), m-bubble-float 3s ease-in-out .32s infinite; }
 .m-bubble.is-hurt { animation: m-bubble-wiggle .38s ease-out, m-bubble-float 3s ease-in-out .38s infinite; }

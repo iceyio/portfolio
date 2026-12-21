@@ -674,6 +674,9 @@ func TestCompressionAndCaching(t *testing.T) {
 	if res.StatusCode != 200 || res.Header.Get("Content-Encoding") != "br" {
 		t.Fatalf("/: got status=%d enc=%q, want 200 br", res.StatusCode, res.Header.Get("Content-Encoding"))
 	}
+	if cc := res.Header.Get("Cache-Control"); cc != "public, max-age=0, must-revalidate" {
+		t.Fatalf("/: got Cache-Control=%q, want public, max-age=0, must-revalidate", cc)
+	}
 	plain, err := io.ReadAll(brotli.NewReader(bytes.NewReader(brBody)))
 	if err != nil || !strings.Contains(string(plain), "Immanuel Isaiah") {
 		t.Fatalf("failed to decode Brotli /: err=%v", err)
@@ -710,9 +713,18 @@ func TestCompressionAndCaching(t *testing.T) {
 	if !strings.Contains(string(cssPlain), "/static/hero.webp?v=") {
 		t.Errorf("style.css should fingerprint background hero URLs")
 	}
+	if !strings.Contains(string(cssPlain), "-webkit-tap-highlight-color: transparent") {
+		t.Errorf("style.css missing -webkit-tap-highlight-color: transparent for mobile mascot")
+	}
 	css304, _ := get(string(m), "gzip", cssRes.Header.Get("ETag"))
 	if css304.StatusCode != http.StatusNotModified {
 		t.Errorf("style.css: got %d on matching ETag, want 304", css304.StatusCode)
+	}
+
+	// Stale version query parameter must not be cached as immutable.
+	staleRes, _ := get("/static/mascot/atlas.webp?v=stale000", "identity", "")
+	if cc := staleRes.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("stale versioned static asset got Cache-Control=%q, want no-store", cc)
 	}
 
 	// 4. Binary assets (.webp, .woff2) are NOT double-compressed

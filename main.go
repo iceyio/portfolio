@@ -42,7 +42,11 @@ func newMux() http.Handler {
 	if err != nil {
 		log.Fatal(err)
 	}
-	store := newStaticStore(static)
+	templates, err := fs.Sub(files, "templates")
+	if err != nil {
+		log.Fatal(err)
+	}
+	store := newStaticStore(static, templates)
 	rigCSS := loadRigCSS(files)
 
 	funcs := template.FuncMap{

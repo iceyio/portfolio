@@ -93,7 +93,7 @@ func makeBlob(raw []byte, contentType string, compressible bool) compressedBlob 
 	return b
 }
 
-func newStaticStore(staticFS fs.FS) *staticStore {
+func newStaticStore(staticFS fs.FS, extraFS ...fs.FS) *staticStore {
 	s := &staticStore{
 		entries: make(map[string]staticEntry),
 	}
@@ -163,6 +163,27 @@ func newStaticStore(staticFS fs.FS) *staticStore {
 		h.Write([]byte(k))
 		h.Write([]byte(s.entries[k].hash))
 	}
+	for _, efs := range extraFS {
+		var extraPaths []string
+		if err := fs.WalkDir(efs, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			extraPaths = append(extraPaths, p)
+			return nil
+		}); err != nil {
+			log.Fatal(err)
+		}
+		sort.Strings(extraPaths)
+		for _, p := range extraPaths {
+			data, err := fs.ReadFile(efs, p)
+			if err != nil {
+				log.Fatal(err)
+			}
+			h.Write([]byte(p))
+			h.Write(data)
+		}
+	}
 	if len(swTemplate) > 0 {
 		h.Write(swTemplate)
 		buildHash := hex.EncodeToString(h.Sum(nil)[:6])
@@ -201,8 +222,10 @@ func (s *staticStore) serveStatic(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Query().Get("v") == entry.hash {
+	if v := r.URL.Query().Get("v"); v == entry.hash {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if v != "" {
+		w.Header().Set("Cache-Control", "no-store")
 	} else {
 		w.Header().Set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
 	}
@@ -389,7 +412,7 @@ func (pc *pageCache) serve(w http.ResponseWriter, r *http.Request, route string)
 	if !ok {
 		return false
 	}
-	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=86400")
+	w.Header().Set("Cache-Control", "public, max-age=0, must-revalidate")
 	w.Header().Add("Vary", "Save-Data")
 	if isSaveData(r) {
 		writeBlob(w, r, v.lite)

@@ -47,11 +47,11 @@
   const DRAG_PX = 8;
   const FLING_SPEED = 950;
   const EDGE_FLING_SPEED = 650;
-  const GRAVITY_DROP = 2600;
   const GRAVITY_FLING = 1900;
 
   function mascot(el) {
     const d = el.dataset;
+    if (!d.pose) d.pose = "stand";
     const atlas = el.querySelector("#m-atlas");
     const flipGroup = el.querySelector(".m-flip");
     const headGroup = el.querySelector(".m-head-group");
@@ -83,10 +83,10 @@
     };
     applyFacing();
 
-    let state = "idle"; // "idle" | "held" | "falling" | "flung" | "dismissed"
+    let state = "idle"; // "idle" | "held" | "flung" | "dismissed"
     let posX = 0, posY = 0, vx = 0, vy = 0;
     let swingAngle = 0, swingVel = 0, flingRot = 0, flingSpin = 0;
-    let minX = -200, maxX = 0;
+    let minX = -200, maxX = 0, minY = -200, maxY = 0;
     let baseRect = el.getBoundingClientRect();
     let rect = baseRect;
 
@@ -115,18 +115,27 @@
       }
     };
 
+    const syncBubbleEdge = () => {
+      if (bubble) bubble.classList.toggle("is-below", rect.top < 72);
+    };
+
     const measureBase = () => {
       if (state === "dismissed") return;
       el.style.transform = "";
       baseRect = el.getBoundingClientRect();
       minX = Math.min(0, -(baseRect.left - 8));
       maxX = Math.max(minX, innerWidth - baseRect.right - 8);
+      minY = Math.min(0, -(baseRect.top - 8));
+      maxY = Math.max(minY, innerHeight - baseRect.bottom - 8);
       if (state === "idle") {
         posX = clamp(posX, minX, maxX);
-        posY = 0;
+        posY = clamp(posY, minY, maxY);
       }
       applyPos();
-      if (state === "idle") syncFacing();
+      if (state === "idle") {
+        syncFacing();
+        syncBubbleEdge();
+      }
     };
 
     let resizeRaf = 0;
@@ -143,6 +152,9 @@
     let near = false, over = false, visible = true, raf = 0, last = 0, ready = false;
     const cur = { px: 0, py: 0, hx: 0, hy: 0, hr: 0 };
     const tgt = { ...cur };
+    const wander = { x: 0, y: 0 };
+    let lastPtrTime = -Infinity, wanderTimer = 0;
+    const isPtrActive = (now) => Boolean(ptr) && (over || now - lastPtrTime < 4000);
     let lastHead = "", lastIris = "";
 
     // --- chat bubble controller
@@ -266,6 +278,29 @@
     };
     scheduleFidget(9000 + Math.random() * 6000);
 
+    const scheduleWander = (delay) => {
+      clearTimeout(wanderTimer);
+      if (document.hidden || state === "dismissed" || reduce) return;
+      wanderTimer = setTimeout(() => {
+        if (ready && visible && !document.hidden && state === "idle" && !isPtrActive(performance.now())) {
+          const inward = facingRight ? 1 : -1;
+          const r = Math.random();
+          if (r < 0.25) {
+            wander.x = 0;
+            wander.y = 0;
+          } else if (r < 0.8) {
+            wander.x = inward * (0.25 + Math.random() * 0.6);
+            wander.y = -0.65 + Math.random() * 0.95;
+          } else {
+            wander.x = -inward * (0.15 + Math.random() * 0.4);
+            wander.y = -0.55 + Math.random() * 0.75;
+          }
+          wake();
+        }
+        scheduleWander(1800 + Math.random() * 2700);
+      }, delay);
+    };
+
     // Defer atlas image download until idle after first paint.
     const revealMascot = () => {
       if (ready || state === "dismissed") return;
@@ -273,6 +308,7 @@
       el.classList.remove("is-loading");
       if (!reduce) el.classList.add("m-idle");
       measureBase();
+      scheduleWander(2200 + Math.random() * 1400);
       setTimeout(() => {
         if (visible && !document.hidden && state === "idle") {
           playWave(1600, 0);
@@ -319,9 +355,20 @@
     // --- pointer -> head & eye targets
     function aim(r) {
       const wasOver = over;
-      if (state !== "idle" || !ptr || !r.width || !r.height) {
+      if (state !== "idle" || !r.width || !r.height) {
         near = over = false;
         for (const k in tgt) tgt[k] = 0;
+      } else if (!isPtrActive(performance.now())) {
+        near = over = false;
+        if (reduce) {
+          for (const k in tgt) tgt[k] = 0;
+        } else {
+          tgt.px = wander.x;
+          tgt.py = wander.y;
+          tgt.hx = wander.x * 10;
+          tgt.hy = wander.y * 5;
+          tgt.hr = wander.x * 1.4;
+        }
       } else {
         const [x, y] = ptr;
         const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
@@ -369,12 +416,14 @@
     let visIO = null;
     const onWinPointerMove = (e) => {
       if (e.pointerType === "touch") return;
+      lastPtrTime = performance.now();
       ptr = [e.clientX, e.clientY];
       if (state === "idle") wake();
     };
     const onWinMouseOut = (e) => {
       if (!e.relatedTarget) {
         ptr = null;
+        scheduleWander(600 + Math.random() * 800);
         if (state === "idle") wake();
       }
     };
@@ -386,6 +435,7 @@
       raf = 0;
       clearTimeout(blinkTimer);
       clearTimeout(fidgetTimer);
+      clearTimeout(wanderTimer);
       clearTimeout(holdTimer);
       clearTimeout(bubbleTimer);
       clearTimeout(poseTimer);
@@ -402,18 +452,19 @@
       el.remove();
     }
 
-    function landOnFloor() {
+    function settleInPlace() {
       state = "idle";
-      posY = 0;
       vx = 0;
       vy = 0;
       swingAngle = 0;
       swingVel = 0;
-      el.classList.remove("is-falling", "is-held");
+      el.classList.remove("is-held");
       rig.removeAttribute("transform");
       posX = clamp(posX, minX, maxX);
+      posY = clamp(posY, minY, maxY);
       applyPos();
       syncFacing();
+      syncBubbleEdge();
       mouthLocked = false;
       eyePrio = 0;
       posePrio = 0;
@@ -447,29 +498,8 @@
           rig.setAttribute("transform", `rotate(${(sx * swingAngle).toFixed(2)} 700 260)`);
         }
         applyPos();
+        syncBubbleEdge();
         aim(rect);
-        keepRunning = true;
-      } else if (state === "falling") {
-        vy += GRAVITY_DROP * dtSec;
-        posX += vx * dtSec;
-        posY += vy * dtSec;
-        vx *= Math.exp(-3.5 * dtSec);
-        if (posX < minX) {
-          posX = minX;
-          vx = Math.abs(vx) * 0.35;
-        } else if (posX > maxX) {
-          posX = maxX;
-          vx = -Math.abs(vx) * 0.35;
-        }
-        if (!reduce && Math.abs(swingAngle) > 0.05) {
-          swingAngle *= Math.exp(-12 * dtSec);
-          rig.setAttribute("transform", `rotate(${(sx * swingAngle).toFixed(2)} 700 260)`);
-        }
-        if (posY >= 0) {
-          landOnFloor();
-          return;
-        }
-        applyPos();
         keepRunning = true;
       } else if (state === "flung") {
         vy += GRAVITY_FLING * dtSec;
@@ -540,7 +570,7 @@
       holdTimer = 0;
       if (state === "held" || state === "flung" || state === "dismissed") return;
       state = "held";
-      el.classList.remove("m-bounce", "m-land", "m-wave", "is-falling");
+      el.classList.remove("m-bounce", "m-land", "m-wave");
       el.classList.add("is-held");
       posePrio = 2;
       eyePrio = 2;
@@ -571,10 +601,10 @@
       const nearEdgeOut =
         (rect.left < 60 && rvx < -250) ||
         (rect.right > innerWidth - 60 && rvx > 250) ||
-        (rect.top < 60 && rvy < -250);
-      const straightDownIntoFloor = rvy > 0 && Math.abs(rvx) < Math.abs(rvy) * 0.7 && posY > -220;
+        (rect.top < 60 && rvy < -250) ||
+        (rect.bottom > innerHeight - 60 && rvy > 250);
 
-      if (!straightDownIntoFloor && (speed >= FLING_SPEED || (nearEdgeOut && speed >= EDGE_FLING_SPEED))) {
+      if (speed >= FLING_SPEED || (nearEdgeOut && speed >= EDGE_FLING_SPEED)) {
         state = "flung";
         el.classList.add("is-flung");
         vx = rvx;
@@ -589,15 +619,7 @@
         return;
       }
 
-      if (posY >= 0) {
-        landOnFloor();
-        return;
-      }
-      state = "falling";
-      el.classList.add("is-falling");
-      vx = clamp(rvx * 0.3, -450, 450);
-      vy = clamp(rvy * 0.3, -600, 600);
-      wake();
+      settleInPlace();
     };
 
     const target = hitArea || el;
@@ -618,12 +640,7 @@
       startPosY = posY;
       samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
       clearTimeout(holdTimer);
-
-      if (state === "falling") {
-        startHold();
-      } else {
-        holdTimer = setTimeout(startHold, HOLD_MS);
-      }
+      holdTimer = setTimeout(startHold, HOLD_MS);
     });
 
     target.addEventListener("pointermove", (e) => {
@@ -678,6 +695,7 @@
       if (document.hidden) {
         clearTimeout(blinkTimer);
         clearTimeout(fidgetTimer);
+        clearTimeout(wanderTimer);
       } else {
         if (state === "flung") {
           dismiss();
@@ -685,6 +703,7 @@
         }
         scheduleBlink(1500 + Math.random() * 2000);
         scheduleFidget(8000 + Math.random() * 6000);
+        scheduleWander(1400 + Math.random() * 1600);
         wake();
       }
     }
