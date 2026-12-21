@@ -277,6 +277,7 @@ func TestContactForm(t *testing.T) {
 		ReplyTo     map[string]string   `json:"replyTo"`
 		Subject     string              `json:"subject"`
 		TextContent string              `json:"textContent"`
+		HTMLContent string              `json:"htmlContent"`
 	}
 	brevo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotKey = r.Header.Get("api-key")
@@ -352,6 +353,9 @@ func TestContactForm(t *testing.T) {
 	}
 	if strings.ContainsAny(gotPayload.Subject, "\r\n") {
 		t.Errorf("Subject still contains newline: %q", gotPayload.Subject)
+	}
+	if !strings.Contains(gotPayload.TextContent, "Email: alex@example.com") || !strings.Contains(gotPayload.HTMLContent, `<a href="mailto:alex@example.com">alex@example.com</a>`) {
+		t.Errorf("visitor email missing from body: text %q html %q", gotPayload.TextContent, gotPayload.HTMLContent)
 	}
 	if gotPayload.ReplyTo["email"] != "alex@example.com" || !strings.Contains(gotPayload.TextContent, "Hello there!") {
 		t.Errorf("unexpected Brevo payload: %+v", gotPayload)

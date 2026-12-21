@@ -155,12 +155,16 @@ func sendBrevo(ctx context.Context, name, email, message string) error {
 		ReplyTo     map[string]string   `json:"replyTo"`
 		Subject     string              `json:"subject"`
 		TextContent string              `json:"textContent"`
+		HTMLContent string              `json:"htmlContent"`
 	}{
 		Sender:      map[string]string{"name": site.Name, "email": from},
 		To:          []map[string]string{{"email": to, "name": site.Name}},
 		ReplyTo:     map[string]string{"email": email, "name": name},
 		Subject:     fmt.Sprintf("Portfolio contact from %s", name),
-		TextContent: fmt.Sprintf("From: %s <%s>\n\n%s\n", name, email, message),
+		TextContent: fmt.Sprintf("Name: %s\nEmail: %s\n\nMessage:\n%s\n", name, email, message),
+		// Without htmlContent Brevo builds HTML from the text, and "<email>" there is eaten as an unknown tag.
+		HTMLContent: fmt.Sprintf(`<p><b>Name:</b> %s<br><b>Email:</b> <a href="mailto:%s">%s</a></p><p><b>Message:</b></p><p style="white-space:pre-wrap">%s</p>`,
+			template.HTMLEscapeString(name), template.HTMLEscapeString(email), template.HTMLEscapeString(email), template.HTMLEscapeString(message)),
 	}
 
 	raw, err := json.Marshal(payload)
