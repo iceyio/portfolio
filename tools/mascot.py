@@ -20,9 +20,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art", "mascot")
 OUT = os.path.join(ROOT, "static", "mascot")
 
-K = 0.36  # output px per rig unit: crisp 2x assets for ~220px-tall fixed mascot
+K = 0.72  # output px per rig unit: HD 2048px-wide atlas for normal/fast networks
 STAGE = (140, 120, 1400, 2120)  # x, y, w, h of the stage in rig units
-ATLAS_PAD = 2  # transparent gutter around sprites to prevent bilinear edge bleed
+ATLAS_PAD = 4  # transparent gutter around sprites (even, keeps 50% low-net atlas pixel-aligned)
+
+
+def even(v):
+    return max(2, int(round(v / 2.0)) * 2)
 
 # Head: head.png at 0.83, placed at (172,152); its nose (937,1135) and mouth (877,1229) then land on the
 # reference's (950,1094) and (900,1172).
@@ -80,9 +84,10 @@ def render_png(src_args, tmp, name):
 
 def single(src, crop, scale, tmp, name, extra=()):
     w, h = map(int, crop.split("+")[0].split("x"))
+    tw, th = even(w * scale * K), even(h * scale * K)
     return render_png([
         os.path.join(ART, src), "-crop", crop, "+repage", *extra,
-        "-resize", f"{round(w * scale * K)}x{round(h * scale * K)}!",
+        "-filter", "Lanczos", "-resize", f"{tw}x{th}!",
     ], tmp, name)
 
 
@@ -125,7 +130,8 @@ def inpaint_head(tmp):
     arr[y0:y1 + 1, x0:x1] = arr[y0:y1 + 1, x0:x1] * (1.0 - m) + fill * m
     p = os.path.join(tmp, "head-nomouth.png")
     Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA").save(p)
-    return render_png([p, "-resize", f"{round(cw * HEAD_S * K)}x{round(ch * HEAD_S * K)}!"], tmp, "head")
+    tw, th = even(cw * HEAD_S * K), even(ch * HEAD_S * K)
+    return render_png([p, "-filter", "Lanczos", "-resize", f"{tw}x{th}!"], tmp, "head")
 
 
 def svg_box(box):
@@ -244,9 +250,9 @@ def pack_atlas(sprites, tmp):
         items.append((name, im, im.width, im.height, box))
     items.sort(key=lambda it: (-it[3], -it[2]))
 
-    # Choose compact atlas width (~1024px fits head + body + parts cleanly)
+    # Choose compact HD atlas width (~2048px at K=0.72 fits head + body + parts cleanly)
     max_w = max(w + 2 * ATLAS_PAD for _, _, w, _, _ in items)
-    atlas_w = max(1024, max_w)
+    atlas_w = even(max(2048, max_w))
     x, y, row_h = ATLAS_PAD, ATLAS_PAD, 0
     placed = []
     for name, im, w, h, box in items:
@@ -257,7 +263,10 @@ def pack_atlas(sprites, tmp):
         placed.append((name, im, x, y, w, h, box))
         x += w + ATLAS_PAD
         row_h = max(row_h, h)
-    atlas_h = y + row_h + ATLAS_PAD
+    atlas_h = even(y + row_h + ATLAS_PAD)
+    assert atlas_w % 2 == 0 and atlas_h % 2 == 0
+    for name, _, px, py, w, h, _ in placed:
+        assert px % 2 == 0 and py % 2 == 0 and w % 2 == 0 and h % 2 == 0, f"odd sprite bounds for {name}"
 
     canvas = Image.new("RGBA", (atlas_w, atlas_h), (0, 0, 0, 0))
     for _, im, px, py, _, _, _ in placed:
@@ -265,8 +274,11 @@ def pack_atlas(sprites, tmp):
 
     atlas_png = os.path.join(tmp, "atlas.png")
     canvas.save(atlas_png)
+    atlas_hd_webp = os.path.join(OUT, "atlas-hd.webp")
     atlas_webp = os.path.join(OUT, "atlas.webp")
-    magick(atlas_png, "-quality", 82, "-define", "webp:method=6", "-define", "webp:alpha-quality=85", atlas_webp)
+    magick(atlas_png, "-quality", 98, "-define", "webp:method=6", "-define", "webp:alpha-quality=100", atlas_hd_webp)
+    magick(atlas_png, "-filter", "Lanczos", "-resize", f"{atlas_w // 2}x{atlas_h // 2}!",
+           "-quality", 82, "-define", "webp:method=6", "-define", "webp:alpha-quality=85", atlas_webp)
     return (atlas_w, atlas_h), placed
 
 
@@ -337,11 +349,11 @@ def main():
 
             clip_paths[side] = extract_mask_polygon(mask, sock_box)
 
-            size = f"{round(sw_ * SOCK_S * K)}x{round(sh_ * SOCK_S * K)}!"
-            sprites.append((f"white-{side}", render_png([sock, "-resize", size], tmp, f"white-{side}"), sock_box))
+            size = f"{even(sw_ * SOCK_S * K)}x{even(sh_ * SOCK_S * K)}!"
+            sprites.append((f"white-{side}", render_png([sock, "-filter", "Lanczos", "-resize", size], tmp, f"white-{side}"), sock_box))
             sprites.append((f"lash-{side}", render_png([
                 sock, "(", sock, "-alpha", "extract", "(", mask, "-negate", ")", "-compose", "multiply", "-composite", ")",
-                "-alpha", "off", "-compose", "copy-opacity", "-composite", "-resize", size,
+                "-alpha", "off", "-compose", "copy-opacity", "-composite", "-filter", "Lanczos", "-resize", size,
             ], tmp, f"lash-{side}"), sock_box))
 
             iw, ih = map(int, IRIS_CROP[side].split("+")[0].split("x"))
@@ -355,8 +367,9 @@ def main():
     with open(os.path.join(OUT, "rig.css"), "w") as f:
         f.write("\n".join(css) + "\n")
 
+    atlas_hd_size = os.path.getsize(os.path.join(OUT, "atlas-hd.webp"))
     atlas_size = os.path.getsize(os.path.join(OUT, "atlas.webp"))
-    print(f"wrote atlas.webp ({atlas_w}x{atlas_h}, {atlas_size} B) and rig.css to static/mascot")
+    print(f"wrote atlas-hd.webp ({atlas_w}x{atlas_h}, {atlas_hd_size} B), atlas.webp ({atlas_w // 2}x{atlas_h // 2}, {atlas_size} B), and rig.css to static/mascot")
     for name, _, px, py, w, h, box in sorted(placed):
         print(f'  {name:14s}: {svg_box(box)} viewBox="{px} {py} {w} {h}"')
     for side, (d, verts, iou) in clip_paths.items():

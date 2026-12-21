@@ -142,6 +142,13 @@ func TestRoutes(t *testing.T) {
 		{"/contributions", "42 contributions in the last year", 200},
 		{"/static/site.js", "hero-bg-blur", 200},
 		{"/static/site.js", "scrollTo", 200},
+		{"/static/hero-hd.avif", "ftyp", 200},
+		{"/static/hero-hd.webp", "WEBP", 200},
+		{"/static/hero-blur-hd.avif", "ftyp", 200},
+		{"/static/hero-blur-hd.webp", "WEBP", 200},
+		{"/static/hero-blur.avif", "ftyp", 200},
+		{"/static/hero-sm.avif", "ftyp", 200},
+		{"/static/hero.avif", "ftyp", 200},
 		{"/static/hero-blur.webp", "WEBP", 200},
 		{"/static/hero-sm.webp", "WEBP", 200},
 		{"/static/hero.webp", "WEBP", 200},
@@ -184,7 +191,9 @@ func TestRoutes(t *testing.T) {
 		{"/blog", `class="page-sub"`, 200},
 		{"/static/mascot.js", "m-bounce", 200},
 		{"/static/mascot/rig.css", "--neck:", 200},
+		{"/static/mascot/atlas-hd.webp", "WEBP", 200},
 		{"/static/mascot/atlas.webp", "WEBP", 200},
+		{"/", "data-src-low=", 200},
 		{"/nope", "", 404},
 	}
 	for _, c := range cases {
@@ -715,8 +724,17 @@ func TestCompressionAndCaching(t *testing.T) {
 	}
 	cssPlain, _ := io.ReadAll(gr)
 	gr.Close()
-	if !strings.Contains(string(cssPlain), "/static/hero.webp?v=") {
-		t.Errorf("style.css should fingerprint background hero URLs")
+	for _, heroURL := range []string{
+		"/static/hero-hd.avif?v=",
+		"/static/hero-hd.webp?v=",
+		"/static/hero.webp?v=",
+		"/static/hero.avif?v=",
+		"/static/hero-blur.avif?v=",
+		"/static/hero-sm.avif?v=",
+	} {
+		if !strings.Contains(string(cssPlain), heroURL) {
+			t.Errorf("style.css should fingerprint %s", heroURL)
+		}
 	}
 	if !strings.Contains(string(cssPlain), "-webkit-tap-highlight-color: transparent") {
 		t.Errorf("style.css missing -webkit-tap-highlight-color: transparent for mobile mascot")
@@ -732,11 +750,14 @@ func TestCompressionAndCaching(t *testing.T) {
 		t.Errorf("stale versioned static asset got Cache-Control=%q, want no-store", cc)
 	}
 
-	// 4. Binary assets (.webp, .woff2) are NOT double-compressed
-	for _, binPath := range []string{"/static/hero.webp", "/static/fonts/dm-sans-latin.woff2"} {
+	// 4. Binary assets (.avif, .webp, .woff2) are NOT double-compressed
+	for _, binPath := range []string{"/static/hero-hd.avif", "/static/hero.avif", "/static/hero.webp", "/static/fonts/dm-sans-latin.woff2"} {
 		bres, _ := get(binPath, "br, gzip", "")
 		if bres.Header.Get("Content-Encoding") != "" {
 			t.Errorf("%s: unexpected Content-Encoding %q", binPath, bres.Header.Get("Content-Encoding"))
+		}
+		if strings.HasSuffix(binPath, ".avif") && bres.Header.Get("Content-Type") != "image/avif" {
+			t.Errorf("%s: got Content-Type %q, want image/avif", binPath, bres.Header.Get("Content-Type"))
 		}
 	}
 

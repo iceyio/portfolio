@@ -45,7 +45,7 @@
   {{- with .LD}}
   <script type="application/ld+json">{{.}}</script>
   {{- end}}
-  <script>(function(){var d=document.documentElement,c=navigator.connection,s=c&&(c.saveData||/2g/.test(c.effectiveType||"")),m=navigator.deviceMemory,n=navigator.hardwareConcurrency;if(s)d.classList.add("lite","save-data");else if((m&&m<=2)||(n&&n<=2))d.classList.add("lite")})();</script>
+  <script>(function(){var d=document.documentElement,c=navigator.connection,et=c&&c.effectiveType||"",s=c&&(c.saveData||/2g/.test(et)),lo=c&&(et==="3g"||(c.downlink>0&&c.downlink<1)||c.rtt>400),m=navigator.deviceMemory,n=navigator.hardwareConcurrency;if(s)d.classList.add("lite","save-data","low-net");else if((m&&m<=2)||(n&&n<=2))d.classList.add("lite","low-net");else if(lo)d.classList.add("low-net")})();</script>
   {{if not .Lite}}<style>@font-face{font-family:"DM Sans";font-style:normal;font-weight:400 600;font-display:swap;src:url({{asset "/static/fonts/dm-sans-latin.woff2"}}) format("woff2")}@font-face{font-family:"Montserrat";font-style:normal;font-weight:600;font-display:swap;src:url({{asset "/static/fonts/montserrat-600-latin.woff2"}}) format("woff2")}</style>{{end}}
   {{if not .Title}}<meta name="htmx-config" content='{"timeout":8000}'>{{end}}
   <link rel="stylesheet" href="{{asset "/static/style.css"}}">

@@ -46,6 +46,7 @@ var cssURLRe = regexp.MustCompile(`url\((/static/[^)?\s"']+)\)`)
 var contentTypeByExt = map[string]string{
 	".css":   "text/css; charset=utf-8",
 	".js":    "application/javascript; charset=utf-8",
+	".avif":  "image/avif",
 	".webp":  "image/webp",
 	".woff2": "font/woff2",
 	".svg":   "image/svg+xml",

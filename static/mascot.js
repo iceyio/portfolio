@@ -116,7 +116,11 @@
     });
 
     const applyPos = () => {
-      el.style.transform = (posX || posY) ? `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0)` : "";
+      const x = state === "idle" ? Math.round(posX) : posX;
+      const y = state === "idle" ? Math.round(posY) : posY;
+      el.style.transform = (x || y)
+        ? `translate3d(${state === "idle" ? x : x.toFixed(1)}px, ${state === "idle" ? y : y.toFixed(1)}px, 0)`
+        : "";
       rect = getLiveRect();
     };
 
@@ -355,10 +359,11 @@
     };
     if (atlas && atlas.dataset.src) {
       const hydrate = () => {
+        const src = (root.classList.contains("low-net") && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
         atlas.addEventListener("load", revealMascot, { once: true });
         atlas.addEventListener("error", () => el.remove(), { once: true });
-        atlas.setAttribute("href", atlas.dataset.src);
-        atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", atlas.dataset.src);
+        atlas.setAttribute("href", src);
+        atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", src);
         setTimeout(revealMascot, 1200);
       };
       if ("requestIdleCallback" in window) requestIdleCallback(hydrate, { timeout: 600 });
