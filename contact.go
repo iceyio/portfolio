@@ -54,6 +54,10 @@ func verifyTurnstile(ctx context.Context, token string) (bool, error) {
 		return false, err
 	}
 	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 512))
+		return false, fmt.Errorf("turnstile status %s: %s", res.Status, strings.TrimSpace(string(body)))
+	}
 	var out struct {
 		Success bool `json:"success"`
 	}
@@ -233,14 +237,15 @@ func sendBrevo(ctx context.Context, name, email, message string) error {
 
 func renderContact(w http.ResponseWriter, r *http.Request, tmpl *template.Template, rigCSS template.CSS, form ContactForm) {
 	if r.Header.Get("HX-Request") == "true" {
-		renderCompressed(w, r, tmpl, "contact-form", form, "")
+		renderCompressed(w, r, tmpl, "contact-form", form, "no-store")
 		return
 	}
+	w.Header().Add("Vary", "Save-Data")
 	lite := isSaveData(r)
 	if lite {
 		rigCSS = ""
 	}
-	renderCompressed(w, r, tmpl, "index.html", page{Site: site, Contact: form, Lite: lite, RigCSS: rigCSS}, "")
+	renderCompressed(w, r, tmpl, "index.html", page{Site: site, Contact: form, Lite: lite, RigCSS: rigCSS}, "no-store")
 }
 
 func handleContact(tmpl *template.Template, rigCSS template.CSS) http.HandlerFunc {

@@ -34,7 +34,7 @@
     <a class="more" href="/projects">All projects →</a>
   </div>
   <div class="cards">
-    {{range $i, $p := .Projects}}{{if lt $i 6}}{{if $.Lite}}{{template "card-lite" $p}}{{else}}{{template "card" $p}}{{end}}{{end}}{{end}}
+    {{range $i, $p := .Projects}}{{if lt $i 6}}{{template "card" (card $p $.Lite)}}{{end}}{{end}}
   </div>
 </section>
 

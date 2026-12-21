@@ -156,10 +156,23 @@ const setFormError = (form, msg) => {
   }
   err.textContent = msg;
 };
+const stopSending = (form) => {
+  delete form.dataset.verifying;
+  form.classList.remove("htmx-request");
+};
+const resetTurnstile = (form) => {
+  const box = form && form.querySelector(".cf-turnstile[data-widget]");
+  if (box && window.turnstile) {
+    box.classList.remove("show");
+    turnstile.reset(box.dataset.widget);
+  }
+};
 const showContactNetworkError = (e) => {
   const el = e.target;
   if (!el) return;
   if (el.id === "contact-form") {
+    stopSending(el);
+    resetTurnstile(el);
     setFormError(el, "Could not reach the server. Please check your connection and try again.");
     return;
   }
@@ -178,11 +191,16 @@ const loadTurnstile = () => {
   s.id = "cf-turnstile-js";
   s.async = true;
   s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad";
+  s.onerror = () => {
+    s.remove();
+    const waiting = turnstileWaiting;
+    turnstileWaiting = null;
+    if (waiting) {
+      stopSending(waiting);
+      setFormError(waiting, "Could not load the verification check. Please check your connection or ad blocker and try again.");
+    }
+  };
   document.head.appendChild(s);
-};
-const stopSending = (form) => {
-  delete form.dataset.verifying;
-  form.classList.remove("htmx-request");
 };
 const renderTurnstile = () => {
   const box = document.querySelector("#contact-form .cf-turnstile");
@@ -203,8 +221,13 @@ const renderTurnstile = () => {
       stopSending(form);
       form.requestSubmit();
     },
+    "expired-callback": () => {
+      stopSending(form);
+      resetTurnstile(form);
+    },
     "error-callback": () => {
       stopSending(form);
+      resetTurnstile(form);
       setFormError(form, "Could not verify you are human. Please try again.");
       return true;
     },
@@ -240,11 +263,21 @@ document.addEventListener("focusin", (e) => {
   if (form && form.querySelector(".cf-turnstile")) loadTurnstile();
 });
 // Each form swap (error, "Send another") brings an empty widget box; tokens are single-use anyway.
-document.body.addEventListener("htmx:beforeSwap", () => {
-  const box = document.querySelector("#contact-form .cf-turnstile[data-widget]");
-  if (box && window.turnstile) turnstile.remove(box.dataset.widget);
+document.body.addEventListener("htmx:beforeSwap", (e) => {
+  const target = e.detail && e.detail.target;
+  if (!target || target.id !== "contact-form") return;
+  const box = target.querySelector(".cf-turnstile[data-widget]");
+  if (box && window.turnstile) {
+    turnstile.remove(box.dataset.widget);
+    delete box.dataset.widget;
+  }
 });
-document.body.addEventListener("htmx:afterSwap", renderTurnstile);
+document.body.addEventListener("htmx:afterSwap", (e) => {
+  const target = e.detail && e.detail.target;
+  if (target && (target.id === "contact-form" || (target.querySelector && target.querySelector("#contact-form")))) {
+    renderTurnstile();
+  }
+});
 document.addEventListener("htmx:sendError", showContactNetworkError);
 document.addEventListener("htmx:timeout", showContactNetworkError);
 document.addEventListener("htmx:responseError", showContactNetworkError);

@@ -384,10 +384,11 @@ func TestContactForm(t *testing.T) {
 
 	// 5. Brevo 500 error preserves form inputs and shows error
 	brevoStatus = http.StatusInternalServerError
-	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Keep this text"}}, true)
+	status, body := post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Keep this text"}}, true)
 	if !strings.Contains(body, "Could not send your message") || !strings.Contains(body, "Keep this text") {
 		t.Fatalf("expected Brevo error preserving message, got %q", body)
 	}
+	_ = status
 	brevoStatus = http.StatusCreated
 
 	// 6. Missing BREVO_API_KEY fails closed without leaking env var name
@@ -416,10 +417,22 @@ func TestContactForm(t *testing.T) {
 		t.Fatalf("6th hit should be rate-limited, got %q", body)
 	}
 
-	// 9. Non-HTMX POST returns full HTML page; non-HTMX GET /contact redirects to /#contact
-	_, body = post(url.Values{"name": {"Visitor"}, "email": {"v@example.com"}, "message": {"No JS"}}, false, "X-Forwarded-For", "203.0.113.42")
+	// 9. Non-HTMX POST returns full HTML page (with no-store); non-HTMX GET /contact redirects to /#contact
+	reqPost, _ := http.NewRequest("POST", srv.URL+"/contact", strings.NewReader(url.Values{"name": {"Visitor"}, "email": {"v@example.com"}, "message": {"No JS"}}.Encode()))
+	reqPost.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqPost.Header.Set("X-Forwarded-For", "203.0.113.42")
+	resPost, err := http.DefaultClient.Do(reqPost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postBody, _ := io.ReadAll(resPost.Body)
+	resPost.Body.Close()
+	body = string(postBody)
 	if !strings.Contains(body, "<!DOCTYPE html>") || !strings.Contains(body, "Message sent!") {
 		t.Fatalf("non-HTMX POST should render full HTML page, got %q", body[:min(len(body), 200)])
+	}
+	if cc := resPost.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("POST /contact Cache-Control = %q, want no-store", cc)
 	}
 
 	noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -430,6 +443,12 @@ func TestContactForm(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/#contact" {
 		t.Fatalf("non-HTMX GET /contact: got %d location %q, want 303 /#contact", res.StatusCode, res.Header.Get("Location"))
+	}
+	if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("non-HTMX GET /contact Cache-Control = %q, want no-store", cc)
+	}
+	if !strings.Contains(strings.Join(res.Header.Values("Vary"), ","), "HX-Request") {
+		t.Fatalf("non-HTMX GET /contact Vary = %v, want HX-Request", res.Header.Values("Vary"))
 	}
 
 	req, _ := http.NewRequest("GET", srv.URL+"/contact", nil)
@@ -442,6 +461,12 @@ func TestContactForm(t *testing.T) {
 	res.Body.Close()
 	if strings.Contains(string(frag), "<!DOCTYPE html>") || !strings.Contains(string(frag), `id="contact-form"`) {
 		t.Fatalf("HTMX GET /contact should return bare contact-form fragment")
+	}
+	if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("HTMX GET /contact Cache-Control = %q, want no-store", cc)
+	}
+	if !strings.Contains(strings.Join(res.Header.Values("Vary"), ","), "HX-Request") {
+		t.Fatalf("HTMX GET /contact Vary = %v, want HX-Request", res.Header.Values("Vary"))
 	}
 
 	// 10. clientIP trusts forwarded headers only from loopback/private proxy
@@ -628,6 +653,7 @@ image: /static/posts/cover.webp
 		"abs":       absURL,
 		"xhandle":   xHandle,
 		"turnstile": turnstileSiteKey,
+		"card":      func(p Project, lite bool) projectCard { return projectCard{Project: p, Lite: lite} },
 	}).ParseFS(files, "templates/*.html"))
 	var blogBuf, postBuf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&blogBuf, "blog.html", page{Site: s, Title: "Blog"}); err != nil {
@@ -696,14 +722,41 @@ func TestCompressionAndCaching(t *testing.T) {
 		t.Fatalf("failed to decode Brotli /: err=%v", err)
 	}
 	etag := res.Header.Get("ETag")
-	if etag == "" {
-		t.Fatalf("missing ETag on /")
+	if etag == "" || !strings.HasSuffix(etag, `-br"`) {
+		t.Fatalf("expected -br ETag on /, got %q", etag)
 	}
 
-	// 2. Conditional GET 304 Not Modified on HTML
+	// 2. Conditional GET 304 Not Modified on HTML (only for matching encoding)
 	res304, body304 := get("/", "br", etag)
 	if res304.StatusCode != http.StatusNotModified || len(body304) != 0 {
 		t.Fatalf("/: got %d len=%d on matching ETag, want 304 empty", res304.StatusCode, len(body304))
+	}
+	resGzip, _ := get("/", "gzip", "")
+	gzipEtag := resGzip.Header.Get("ETag")
+	if !strings.HasSuffix(gzipEtag, `-gzip"`) {
+		t.Fatalf("expected -gzip ETag on /, got %q", gzipEtag)
+	}
+	resMismatch, _ := get("/", "gzip", etag)
+	if resMismatch.StatusCode != http.StatusOK {
+		t.Fatalf("/: got %d when sending br ETag with Accept-Encoding: gzip, want 200", resMismatch.StatusCode)
+	}
+
+	// Dynamic renderCompressed with Brotli (pooled writer)
+	dynReq, _ := http.NewRequest("GET", srv.URL+"/contact", nil)
+	dynReq.Header.Set("HX-Request", "true")
+	dynReq.Header.Set("Accept-Encoding", "br")
+	dynRes, err := rawClient.Do(dynReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dynBody, _ := io.ReadAll(dynRes.Body)
+	dynRes.Body.Close()
+	if dynRes.StatusCode != http.StatusOK || dynRes.Header.Get("Content-Encoding") != "br" {
+		t.Fatalf("GET /contact br: got status=%d enc=%q, want 200 br", dynRes.StatusCode, dynRes.Header.Get("Content-Encoding"))
+	}
+	dynPlain, err := io.ReadAll(brotli.NewReader(bytes.NewReader(dynBody)))
+	if err != nil || !strings.Contains(string(dynPlain), `id="contact-form"`) {
+		t.Fatalf("failed to decode Brotli /contact fragment: err=%v", err)
 	}
 
 	// 3. Extract fingerprinted CSS URL, verify immutable Cache-Control + Gzip + 304
@@ -1137,8 +1190,15 @@ func TestSEOFilesAndHead(t *testing.T) {
 
 func TestContactTurnstile(t *testing.T) {
 	resetContactLimit()
+	var verifyStatus atomic.Int32
+	verifyStatus.Store(http.StatusOK)
 	var gotSecret, gotToken string
 	verify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if st := int(verifyStatus.Load()); st != http.StatusOK {
+			w.WriteHeader(st)
+			io.WriteString(w, `{"success":false}`)
+			return
+		}
 		r.ParseForm()
 		gotSecret, gotToken = r.FormValue("secret"), r.FormValue("response")
 		fmt.Fprintf(w, `{"success":%t}`, gotToken == "good-token")
@@ -1190,6 +1250,12 @@ func TestContactTurnstile(t *testing.T) {
 		t.Fatalf("siteverify got secret %q token %q", gotSecret, gotToken)
 	}
 
+	verifyStatus.Store(http.StatusInternalServerError) // Cloudflare 5xx with JSON body: fail closed with server error
+	if body := post("good-token"); !strings.Contains(body, "Could not verify") {
+		t.Fatalf("siteverify 500: want fail-closed error, got %q", body)
+	}
+	verifyStatus.Store(http.StatusOK)
+
 	verify.Close() // Cloudflare unreachable: fail closed
 	if body := post("good-token"); !strings.Contains(body, "Could not verify") {
 		t.Fatalf("siteverify down: want fail-closed error, got %q", body)
@@ -1198,5 +1264,97 @@ func TestContactTurnstile(t *testing.T) {
 	t.Setenv("TURNSTILE_SECRET_KEY", "") // only one key set: Turnstile off
 	if body := post(""); !strings.Contains(body, "Message sent") || strings.Contains(body, "cf-turnstile") {
 		t.Fatalf("turnstile off: want sent without widget, got %q", body)
+	}
+}
+
+func TestWebpDimensions(t *testing.T) {
+	vp8 := make([]byte, 30)
+	copy(vp8[0:4], "RIFF")
+	copy(vp8[8:12], "WEBP")
+	copy(vp8[12:16], "VP8 ")
+	vp8[23], vp8[24], vp8[25] = 0x9d, 0x01, 0x2a
+	vp8[26], vp8[27] = 0x20, 0x03 // 800
+	vp8[28], vp8[29] = 0xc2, 0x01 // 450
+
+	vp8l := make([]byte, 30)
+	copy(vp8l[0:4], "RIFF")
+	copy(vp8l[8:12], "WEBP")
+	copy(vp8l[12:16], "VP8L")
+	vp8l[20] = 0x2f
+	bits := uint32(800-1) | (uint32(600-1) << 14)
+	vp8l[21], vp8l[22], vp8l[23], vp8l[24] = byte(bits), byte(bits>>8), byte(bits>>16), byte(bits>>24)
+
+	vp8x := make([]byte, 30)
+	copy(vp8x[0:4], "RIFF")
+	copy(vp8x[8:12], "WEBP")
+	copy(vp8x[12:16], "VP8X")
+	vp8x[24], vp8x[25], vp8x[26] = 0x1f, 0x03, 0x00 // 799+1 = 800
+	vp8x[27], vp8x[28], vp8x[29] = 0x57, 0x02, 0x00 // 599+1 = 600
+
+	badVP8 := append([]byte(nil), vp8...)
+	badVP8[23] = 0x00
+
+	badVP8L := append([]byte(nil), vp8l...)
+	badVP8L[20] = 0x00
+
+	unknownChunk := append([]byte(nil), vp8...)
+	copy(unknownChunk[12:16], "ANIM")
+
+	cases := []struct {
+		name         string
+		raw          []byte
+		wantW, wantH int
+	}{
+		{"VP8", vp8, 800, 450},
+		{"VP8L", vp8l, 800, 600},
+		{"VP8X", vp8x, 800, 600},
+		{"short", make([]byte, 29), 0, 0},
+		{"not-riff", []byte("PNG                         30"), 0, 0},
+		{"bad-vp8-sig", badVP8, 0, 0},
+		{"bad-vp8l-sig", badVP8L, 0, 0},
+		{"unknown-chunk", unknownChunk, 0, 0},
+	}
+	for _, tc := range cases {
+		w, h := webpDimensions(tc.raw)
+		if w != tc.wantW || h != tc.wantH {
+			t.Errorf("%s: got (%d, %d), want (%d, %d)", tc.name, w, h, tc.wantW, tc.wantH)
+		}
+	}
+}
+
+func TestAcceptsEncoding(t *testing.T) {
+	cases := []struct {
+		hdr, target string
+		want        bool
+	}{
+		{"br, gzip", "br", true},
+		{"gzip;q=1.0, br;q=0", "br", false},
+		{"BR; Q=0.5", "br", true},
+		{"br;q=0.000", "br", false},
+		{"", "br", false},
+		{"identity", "gzip", false},
+		{"br;q=invalid", "br", true},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest("GET", "/", nil)
+		if tc.hdr != "" {
+			req.Header.Set("Accept-Encoding", tc.hdr)
+		}
+		if got := acceptsEncoding(req, tc.target); got != tc.want {
+			t.Errorf("acceptsEncoding(%q, %q) = %v, want %v", tc.hdr, tc.target, got, tc.want)
+		}
+	}
+}
+
+func TestServiceWorkerHashIncludesContent(t *testing.T) {
+	staticFS := fstest.MapFS{"sw.js": {Data: []byte(`const CACHE = "portfolio-__BUILD_HASH__";`)}}
+	tmplFS := fstest.MapFS{"index.html": {Data: []byte(`<h1>hi</h1>`)}}
+	contentA := fstest.MapFS{"projects.json": {Data: []byte(`[{"title":"A"}]`)}}
+	contentB := fstest.MapFS{"projects.json": {Data: []byte(`[{"title":"B"}]`)}}
+
+	storeA := newStaticStore(staticFS, tmplFS, contentA)
+	storeB := newStaticStore(staticFS, tmplFS, contentB)
+	if bytes.Equal(storeA.sw.raw, storeB.sw.raw) {
+		t.Fatalf("expected sw.js build hash to change when content changes, both produced %q", string(storeA.sw.raw))
 	}
 }

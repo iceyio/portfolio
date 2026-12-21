@@ -87,7 +87,7 @@ func makeBlob(raw []byte, contentType string, compressible bool) compressedBlob 
 		}
 	}
 	var brBuf bytes.Buffer
-	bw := brotli.NewWriterLevel(&brBuf, brotli.BestCompression)
+	bw := brotli.NewWriterLevel(&brBuf, brotli.DefaultCompression)
 	if _, err := bw.Write(raw); err == nil && bw.Close() == nil && brBuf.Len() < len(raw) {
 		b.br = brBuf.Bytes()
 	}
@@ -281,7 +281,6 @@ func writeBlob(w http.ResponseWriter, r *http.Request, b compressedBlob) {
 // encodeBlob sets the blob's headers and returns the body in the encoding this client takes.
 func encodeBlob(w http.ResponseWriter, r *http.Request, b compressedBlob) []byte {
 	h := w.Header()
-	h.Set("ETag", b.etag)
 	h.Set("Content-Type", b.contentType)
 	payload, enc := b.raw, ""
 	if b.compressible {
@@ -292,12 +291,15 @@ func encodeBlob(w http.ResponseWriter, r *http.Request, b compressedBlob) []byte
 			payload, enc = b.gz, "gzip"
 		}
 	}
+	etag := b.etag
 	if enc != "" {
+		etag = strings.TrimSuffix(b.etag, `"`) + "-" + enc + `"`
 		// ServeContent omits Content-Length on encoded bodies; ours is exact. Byte ranges of it are not worth serving.
 		h.Set("Content-Encoding", enc)
 		h.Set("Content-Length", strconv.Itoa(len(payload)))
 		r.Header.Del("Range")
 	}
+	h.Set("ETag", etag)
 	return payload
 }
 

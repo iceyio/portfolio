@@ -118,20 +118,7 @@
 
 {{define "card"}}
 {{if .URL}}<a class="card{{if not .Image}} card--text{{end}} card--link" href="{{.URL}}" target="_blank" rel="noopener">{{else}}<article class="card{{if not .Image}} card--text{{end}}">{{end}}
-  {{if .Image}}<img class="card-media" src="{{thumb .Image}}" srcset="{{thumb .Image}} 400w, {{asset .Image}} 800w" sizes="(max-width: 680px) calc(100vw - 48px), 340px"{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="{{.Title}} screenshot" loading="lazy" decoding="async" fetchpriority="low">{{end}}
-  <div class="card-body">
-    <div class="card-head">
-      <h3>{{.Title}}</h3>
-      <span class="card-meta">{{if .Dates}}<time>{{.Dates}}</time>{{end}}{{if .URL}}<span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/></svg></span>{{end}}</span>
-    </div>
-    <p title="{{.Summary}}">{{.Summary}}</p>
-  </div>
-{{if .URL}}</a>{{else}}</article>{{end}}
-{{end}}
-
-{{define "card-lite"}}
-{{if .URL}}<a class="card{{if not .Image}} card--text{{end}} card--link" href="{{.URL}}" target="_blank" rel="noopener">{{else}}<article class="card{{if not .Image}} card--text{{end}}">{{end}}
-  {{if .Image}}<img class="card-media" src="{{thumb .Image}}"{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="{{.Title}} screenshot" loading="lazy" decoding="async" fetchpriority="low">{{end}}
+  {{if .Image}}<img class="card-media" src="{{thumb .Image}}"{{if not .Lite}} srcset="{{thumb .Image}} 400w, {{asset .Image}} 800w" sizes="(max-width: 680px) calc(100vw - 48px), 340px"{{end}}{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="{{.Title}} screenshot" loading="lazy" decoding="async" fetchpriority="low">{{end}}
   <div class="card-body">
     <div class="card-head">
       <h3>{{.Title}}</h3>

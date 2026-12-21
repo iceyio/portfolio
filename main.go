@@ -29,6 +29,11 @@ type page struct {
 	RigCSS   template.CSS
 }
 
+type projectCard struct {
+	Project
+	Lite bool
+}
+
 func loadRigCSS(fsys fs.FS) template.CSS {
 	raw, err := fs.ReadFile(fsys, "static/mascot/rig.css")
 	if err != nil {
@@ -46,7 +51,11 @@ func newMux() http.Handler {
 	if err != nil {
 		log.Fatal(err)
 	}
-	store := newStaticStore(static, templates)
+	content, err := fs.Sub(files, "content")
+	if err != nil {
+		log.Fatal(err)
+	}
+	store := newStaticStore(static, templates, content)
 	rigCSS := loadRigCSS(files)
 
 	funcs := template.FuncMap{
@@ -56,6 +65,7 @@ func newMux() http.Handler {
 		"abs":       absURL,
 		"xhandle":   xHandle,
 		"turnstile": turnstileSiteKey,
+		"card":      func(p Project, lite bool) projectCard { return projectCard{Project: p, Lite: lite} },
 	}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/*.html"))
 	pages := newPageCache(tmpl, rigCSS)
@@ -103,11 +113,13 @@ func newMux() http.Handler {
 		renderCompressed(w, r, tmpl, "heatmap", hm, fragmentCacheControl(len(hm.Days) == 0))
 	})
 	mux.HandleFunc("GET /contact", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "HX-Request")
+		w.Header().Set("Cache-Control", "no-store")
 		if r.Header.Get("HX-Request") != "true" {
 			http.Redirect(w, r, "/#contact", http.StatusSeeOther)
 			return
 		}
-		renderCompressed(w, r, tmpl, "contact-form", ContactForm{}, "")
+		renderCompressed(w, r, tmpl, "contact-form", ContactForm{}, "no-store")
 	})
 	mux.HandleFunc("POST /contact", handleContact(tmpl, rigCSS))
 	return mux
