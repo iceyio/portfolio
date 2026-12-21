@@ -45,7 +45,7 @@
   {{- with .LD}}
   <script type="application/ld+json">{{.}}</script>
   {{- end}}
-  <script>(function(){var d=document.documentElement,c=navigator.connection,et=c&&c.effectiveType||"",s=c&&(c.saveData||/2g/.test(et)),lo=c&&(et==="3g"||(c.downlink>0&&c.downlink<1)||c.rtt>400),m=navigator.deviceMemory,n=navigator.hardwareConcurrency;if(s)d.classList.add("lite","save-data","low-net");else if((m&&m<=2)||(n&&n<=2))d.classList.add("lite","low-net");else if(lo)d.classList.add("low-net")})();</script>
+  <script>(function(){var d=document.documentElement,c=navigator.connection,et=c&&c.effectiveType||"",s=c&&(c.saveData||/2g/.test(et)),lo=c&&(et==="3g"||(c.downlink>0&&c.downlink<1)||c.rtt>400),m=navigator.deviceMemory,n=navigator.hardwareConcurrency;if(s)d.classList.add("lite","save-data","low-net");else if((m&&m<=2)||(n&&n<=2))d.classList.add("lite","low-net");else if(lo)d.classList.add("low-net");var nt=(performance.getEntriesByType&&performance.getEntriesByType("navigation")[0]||{}).type,ref="",nf=false;try{ref=document.referrer?new URL(document.referrer).origin:""}catch(e){}try{nf=sessionStorage.getItem("nav")==="1";sessionStorage.removeItem("nav")}catch(e){}if(nt!=="reload"&&(nt==="back_forward"||ref===location.origin||nf))d.classList.add("in-site")})();</script>
   {{if not .Lite}}<style>@font-face{font-family:"DM Sans";font-style:normal;font-weight:400 600;font-display:swap;src:url({{asset "/static/fonts/dm-sans-latin.woff2"}}) format("woff2")}@font-face{font-family:"Montserrat";font-style:normal;font-weight:600;font-display:swap;src:url({{asset "/static/fonts/montserrat-600-latin.woff2"}}) format("woff2")}</style>{{end}}
   {{if not .Title}}<meta name="htmx-config" content='{"timeout":8000}'>{{end}}
   <link rel="stylesheet" href="{{asset "/static/style.css"}}">
@@ -54,7 +54,7 @@
   <script src="{{asset "/static/site.js"}}" defer></script>
 </head>
 <body{{if .Title}} class="page-sub"{{end}}>
-  <div class="hero-bg" aria-hidden="true"><div class="hero-bg-sharp"></div><div class="hero-bg-blur"></div></div>
+  <div class="hero-bg" aria-hidden="true"></div>
   <main class="col">
 {{end}}
 
@@ -93,13 +93,13 @@
 
   <footer class="site-footer{{if not .Title}} site-footer--full{{end}}">
     {{if not .Title}}
-    <section id="contact" class="contact-hero">
+    <section id="contact" class="contact-hero enter" style="--i: 2">
       <h2 class="big">Get in Touch</h2>
       {{template "contact-form" .Contact}}
       {{if .Email}}<p class="contact-alt">Or email me at <a href="mailto:{{.Email}}">{{.Email}}</a></p>{{end}}
     </section>
     {{end}}
-    <div class="foot">
+    <div class="foot enter" style="--i: 2">
       <p class="foot-stack">Built in <strong>Go</strong> and <strong>HTMX</strong></p>
       <p class="foot-copy">© {{year}} Made with ♥️ by Immanuel Isaiah</p>
     </div>
@@ -118,7 +118,7 @@
 
 {{define "card"}}
 {{if .URL}}<a class="card{{if not .Image}} card--text{{end}} card--link" href="{{.URL}}" target="_blank" rel="noopener">{{else}}<article class="card{{if not .Image}} card--text{{end}}">{{end}}
-  {{if .Image}}<img class="card-media" src="{{thumb .Image}}"{{if not .Lite}} srcset="{{thumb .Image}} 400w, {{asset .Image}} 800w" sizes="(max-width: 680px) calc(100vw - 48px), 340px"{{end}}{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="{{.Title}} screenshot" loading="lazy" decoding="async" fetchpriority="low">{{end}}
+  {{if .Image}}<img class="card-media" src="{{thumb .Image}}"{{if not .Lite}} srcset="{{thumb .Image}} 400w, {{asset .Image}} 800w" sizes="(max-width: 680px) calc(100vw - 48px), 340px"{{end}}{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="{{.Title}} screenshot"{{if not .Eager}} loading="lazy" fetchpriority="low"{{end}} decoding="async">{{end}}
   <div class="card-body">
     <div class="card-head">
       <h3>{{.Title}}</h3>

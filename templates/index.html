@@ -28,7 +28,7 @@
   </a>
 </section>
 
-<section id="projects" class="center">
+<section id="projects" class="center enter" style="--i: 2">
   <h2 class="big">Check out my latest work</h2>
   <div class="cards-bar">
     <a class="more" href="/projects">All projects →</a>
@@ -38,17 +38,18 @@
   </div>
 </section>
 
-<section id="skills">
+<section id="skills" class="enter" style="--i: 2">
   <div class="sec-head">
     <h2>Skills</h2>
     <a class="more" href="/skills">All skills →</a>
   </div>
   <ul class="tags skills-summary">
     {{range .Skills}}{{range .Featured}}<li>{{.}}</li>{{end}}{{end}}
+    <li class="tag-more"><a href="/skills">+ more</a></li>
   </ul>
 </section>
 
-<section id="commits">
+<section id="commits" class="enter" style="--i: 2">
   <div class="sec-head">
     <h2>Recent commits</h2>
     <a class="more" href="{{.GitHub}}" target="_blank" rel="noopener"
@@ -60,7 +61,7 @@
   </ol>
 </section>
 
-<section id="contributions">
+<section id="contributions" class="enter" style="--i: 2">
   <div class="sec-head">
     <h2>Contributions</h2>
   </div>
@@ -69,7 +70,7 @@
   </div>
 </section>
 
-<section id="blog">
+<section id="blog" class="enter" style="--i: 2">
   <div class="sec-head">
     <h2>Recent posts</h2>
     <a class="more" href="/blog">All posts →</a>

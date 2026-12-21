@@ -56,8 +56,8 @@
       return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
     } catch { return null; }
   };
-  const savePos = (x, y) => {
-    try { sessionStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(x), y: Math.round(y) })); } catch {}
+  const savePos = (x, y, facingRight) => {
+    try { sessionStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(x), y: Math.round(y), f: facingRight ? 1 : 0 })); } catch {}
   };
   const clearPos = () => {
     try { sessionStorage.removeItem(POS_KEY); } catch {}
@@ -266,17 +266,22 @@
     };
 
     if (atlas && atlas.dataset.src) {
-      const hydrate = () => {
-        if (stopped) return;
-        const src = (root.classList.contains("low-net") && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
-        atlas.addEventListener("load", finishReady, { once: true });
+      if (atlas.dataset.hydrated === "1") {
         atlas.addEventListener("error", finishError, { once: true });
-        atlas.setAttribute("href", src);
-        atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", src);
-        fallbackId = setTimeout(finishReady, 1200);
-      };
-      if ("requestIdleCallback" in window) idleId = requestIdleCallback(hydrate, { timeout: 600 });
-      else delayId = setTimeout(hydrate, 150);
+        onReady();
+      } else {
+        const hydrate = () => {
+          if (stopped) return;
+          const src = (root.classList.contains("low-net") && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
+          atlas.addEventListener("load", finishReady, { once: true });
+          atlas.addEventListener("error", finishError, { once: true });
+          atlas.setAttribute("href", src);
+          atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", src);
+          fallbackId = setTimeout(finishReady, 1200);
+        };
+        if ("requestIdleCallback" in window) idleId = requestIdleCallback(hydrate, { timeout: 600 });
+        else delayId = setTimeout(hydrate, 150);
+      }
     } else {
       onReady();
     }
@@ -375,14 +380,14 @@
         } else {
           posX = clamp(posX, minX, maxX);
           posY = clamp(posY, minY, maxY);
-          if (posX || posY) savePos(posX, posY);
-          else clearPos();
         }
       }
       applyPos();
       if (isIdle()) {
         syncFacing();
         syncBubbleEdge();
+        if (posX || posY) savePos(posX, posY, facingRight);
+        else clearPos();
       }
     };
 
@@ -812,10 +817,10 @@
         rig.removeAttribute("transform");
         layout.clampPos();
         layout.applyPos();
-        const pos = layout.getPos();
-        savePos(pos.x, pos.y);
         layout.syncFacing();
         layout.syncBubbleEdge();
+        const pos = layout.getPos();
+        savePos(pos.x, pos.y, layout.getGeom().facingRight);
         expr.onLand();
         if (!reduce) {
           el.classList.remove("m-land");

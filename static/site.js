@@ -3,57 +3,14 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lite = reduce || root.classList.contains("lite");
 const saveData = root.classList.contains("save-data");
 
-// Scroll effect: cross-fades the background to its blurred copy and gently dims it over scroll.
-const bg = document.querySelector(".hero-bg");
-const bgBlur = document.querySelector(".hero-bg-blur");
-const scrollCue = document.querySelector(".scroll-cue");
-if (bg && bgBlur && !lite && !saveData) {
-  let raf = 0, vh = innerHeight || 800, settled = false;
-  addEventListener("resize", () => { vh = innerHeight || 800; settled = false; }, { passive: true });
-  const update = () => {
-    raf = 0;
-    const y = scrollY;
-    if (scrollCue) scrollCue.classList.toggle("is-off", y > 80);
-    const p = Math.max(0, y / vh);
-    if (p >= 1.5) {
-      if (!settled) {
-        bgBlur.style.opacity = "1";
-        bg.style.opacity = "0.6";
-        settled = true;
-      }
-      return;
-    }
-    settled = false;
-    bgBlur.style.opacity = Math.min(1, p / 0.6).toFixed(3);
-    bg.style.opacity = (1 - 0.4 * Math.min(1, p / 1.5)).toFixed(3);
-  };
-  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
-  update();
-} else if (scrollCue && lite) {
-  scrollCue.classList.add("is-off");
-}
-
-// Fade-in: all non-.enter components start hidden and transition in cleanly on load and as they enter the viewport.
-if (!lite) {
-  const step = 70;
-  const io = new IntersectionObserver((entries) => {
-    let idx = 0;
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      e.target.style.transitionDelay = `${idx++ * step}ms`;
-      e.target.classList.add("in");
-      io.unobserve(e.target);
-    }
-  }, { rootMargin: "0px" });
-  const watch = (scope) => {
-    const els = [...scope.querySelectorAll(
-      ".col section > h2, .col section > p, .sec-head, .cards-bar, .post-row, .more, .card, .skill-group, .skills-summary, .timeline, .timeline li, .heatmap, .contact-hero, .foot"
-    )].filter((el) => !el.closest(".enter"));
-    for (const el of els) el.classList.add("reveal");
-    if (els.length) requestAnimationFrame(() => requestAnimationFrame(() => els.forEach((el) => io.observe(el))));
-  };
-  watch(document);
-  document.body.addEventListener("htmx:afterSwap", (e) => watch(e.detail.target));
+// Stop skeleton shimmer on card images once loaded (or errored).
+for (const img of document.querySelectorAll(".card-media")) {
+  const done = () => img.classList.add("is-loaded");
+  if (img.complete) done();
+  else {
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", done, { once: true });
+  }
 }
 
 // Keep scroll anchored on footer/lower sections if async HTMX fragments above change height.
@@ -323,6 +280,16 @@ if (dock) {
     navTimer = setTimeout(resetNav, 1500);
   });
 }
+
+// Mark internal page navigations so the next page can skip the startup black fade-in.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a[href]");
+  if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || a.target === "_blank") return;
+  try {
+    const u = new URL(a.href, location.href);
+    if (u.origin === location.origin && u.pathname !== location.pathname) sessionStorage.setItem("nav", "1");
+  } catch {}
+});
 
 // Adaptive hover/touch prefetch for dock and blog post links on capable connections.
 const conn = navigator.connection;

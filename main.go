@@ -31,7 +31,8 @@ type page struct {
 
 type projectCard struct {
 	Project
-	Lite bool
+	Lite  bool
+	Eager bool
 }
 
 func loadRigCSS(fsys fs.FS) template.CSS {
@@ -65,7 +66,7 @@ func newMux() http.Handler {
 		"abs":       absURL,
 		"xhandle":   xHandle,
 		"turnstile": turnstileSiteKey,
-		"card":      func(p Project, lite bool) projectCard { return projectCard{Project: p, Lite: lite} },
+		"card":      func(p Project, lite bool, eager ...bool) projectCard { return projectCard{Project: p, Lite: lite, Eager: len(eager) > 0 && eager[0]} },
 	}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/*.html"))
 	pages := newPageCache(tmpl, rigCSS)

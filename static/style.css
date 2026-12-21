@@ -30,41 +30,30 @@ a:focus-visible, summary:focus-visible { outline: 2px solid #c6d6f8; outline-off
 ul, ol { margin: 0; padding: 0; list-style: none; }
 p { margin: 0; }
 
-/* Fixed full-screen frame behind the whole page, fully bright at the top.
-   On scroll site.js cross-fades .hero-bg-blur and dims .hero-bg using opacity only (cheap on low-end GPUs). */
+/* Fixed full-screen frame behind the whole page.
+   Uses 100lvh so mobile address-bar collapse during fast scroll never exposes a black gap at the bottom. */
 .hero-bg {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
-  animation: fade-in 1.2s ease-out backwards;
-}
-.hero-bg-sharp, .hero-bg-blur { position: absolute; inset: 0; background-position: center top; background-size: cover; }
-.hero-bg-sharp {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; min-height: 100%;
+  z-index: 0; pointer-events: none; overflow: hidden;
+  background-position: center top; background-size: cover;
   background-image: url(/static/hero-hd.webp), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
   background-image: image-set(url(/static/hero-hd.avif) type("image/avif"), url(/static/hero-hd.webp) type("image/webp")), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
+  animation: fade-in 1.2s ease-out backwards;
 }
-.hero-bg-blur {
-  background-image: url(/static/hero-blur-hd.webp);
-  background-image: image-set(url(/static/hero-blur-hd.avif) type("image/avif"), url(/static/hero-blur-hd.webp) type("image/webp"));
-  opacity: 0; will-change: opacity;
-}
-.low-net .hero-bg-sharp {
+.low-net .hero-bg {
   background-image: url(/static/hero.webp), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
   background-image: image-set(url(/static/hero.avif) type("image/avif"), url(/static/hero.webp) type("image/webp")), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
 }
-.low-net .hero-bg-blur {
-  background-image: url(/static/hero-blur.webp);
-  background-image: image-set(url(/static/hero-blur.avif) type("image/avif"), url(/static/hero-blur.webp) type("image/webp"));
-}
 @media (max-width: 768px) {
-  .low-net .hero-bg-sharp {
+  .low-net .hero-bg {
     background-image: url(/static/hero-sm.webp), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
     background-image: image-set(url(/static/hero-sm.avif) type("image/avif"), url(/static/hero-sm.webp) type("image/webp")), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
   }
 }
 .save-data body, .save-data h1, .save-data .big { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.save-data .hero-bg-sharp {
+.save-data .hero-bg {
   background-image: radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
 }
-.save-data .hero-bg-blur { display: none; }
 
 .col { position: relative; z-index: 1; max-width: 640px; margin: 0 auto; padding: 96px 24px 56px; }
 section { margin-bottom: 56px; }
@@ -87,7 +76,7 @@ section > h2 { font-size: 20px; margin-bottom: 14px; }
 /* Blog rows */
 .post-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; text-decoration: none; }
 .post-row--img { align-items: center; }
-.post-thumb { width: 56px; height: 40px; flex: none; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.post-thumb { width: 56px; height: 40px; flex: none; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); color: transparent; font-size: 0; }
 .post-row-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.4; }
 .post-row b { font-weight: 600; font-size: 15px; }
 .post-row-text span { font-size: 13px; color: var(--muted); }
@@ -99,7 +88,7 @@ section > h2 { font-size: 20px; margin-bottom: 14px; }
 
 /* Blog post body */
 .post-cover { margin: 0 0 24px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
-.post-cover img { display: block; width: 100%; max-height: 360px; object-fit: cover; }
+.post-cover img { display: block; width: 100%; max-height: 360px; object-fit: cover; color: transparent; font-size: 0; }
 .post { color: rgba(255, 255, 255, .78); font-size: 16px; line-height: 1.75; }
 .post > * + * { margin-top: 1em; }
 .post h2 { margin-top: 1.8em; font-size: 20px; color: var(--text); }
@@ -142,9 +131,7 @@ section > .cards { margin-top: 8px; }
   position: relative; display: flex; flex-direction: column; min-height: 185px;
   border: 1px solid rgba(255, 255, 255, .13); border-radius: 14px; overflow: hidden;
   background: rgba(8, 12, 20, .38);
-  /* No backdrop-filter: re-blurring the fixed background behind every card on each scroll frame lagged low-end
-     GPUs, and past the top the background is already the pre-blurred hero-blur.webp. */
-  content-visibility: auto; contain-intrinsic-size: auto 185px; /* skip rendering cards that are off screen */
+  /* No backdrop-filter: re-blurring the fixed background behind every card on each scroll frame lagged low-end GPUs. */
   transition: transform .35s cubic-bezier(.22, 1, .36, 1), border-color .25s ease, box-shadow .35s ease;
 }
 a.card { text-decoration: none; }
@@ -161,9 +148,14 @@ a.card { text-decoration: none; }
 .card:hover::after { opacity: 1; }
 .card-media {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; z-index: 0;
-  background: rgba(255, 255, 255, .08); /* flat placeholder until the image loads */
+  color: transparent; font-size: 0;
+  background: linear-gradient(110deg, rgba(255, 255, 255, .04) 25%, rgba(255, 255, 255, .11) 50%, rgba(255, 255, 255, .04) 75%);
+  background-size: 200% 100%;
   transition: transform .5s cubic-bezier(.22, 1, .36, 1), filter .35s ease;
 }
+.card-media:not(.is-loaded) { animation: shimmer 1.4s ease-in-out infinite; }
+.card-media.is-loaded { background: rgba(255, 255, 255, .04); animation: none; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .card:hover .card-media { transform: scale(1.06); filter: brightness(1.08); }
 .card-body {
   position: relative; z-index: 2; display: flex; flex-direction: column; gap: 4px;
@@ -189,6 +181,10 @@ a.card { text-decoration: none; }
 }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .tags li { padding: 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); font-size: 12.5px; color: rgba(255, 255, 255, .86); }
+.tags li.tag-more { padding: 0; border-style: dashed; background: transparent; border-color: rgba(255, 255, 255, .2); transition: border-color .18s ease, background-color .18s ease; }
+.tags li.tag-more a { display: block; padding: 4px 10px; text-decoration: none; color: var(--muted); transition: color .18s ease; }
+.tags li.tag-more:hover { border-color: rgba(255, 255, 255, .42); background: rgba(255, 255, 255, .08); }
+.tags li.tag-more:hover a { color: #fff; }
 .card-arrow {
   display: inline-flex; align-items: center; color: var(--muted);
   transition: transform .2s ease, color .2s ease;
@@ -203,6 +199,11 @@ a.card { text-decoration: none; }
 /* Skills groups (containerless badges on homepage & /skills) */
 .skill-group { margin-bottom: 32px; }
 .skill-group h2 { font-size: 16px; margin-bottom: 10px; color: #fff; }
+.skill-group.enter { --i: 5; }
+.skill-group.enter:nth-of-type(2) { --i: 1; }
+.skill-group.enter:nth-of-type(3) { --i: 2; }
+.skill-group.enter:nth-of-type(4) { --i: 3; }
+.skill-group.enter:nth-of-type(5) { --i: 4; }
 
 .timeline { position: relative; margin: 18px 0 0 24px; text-align: left; border-left: 1px solid var(--line); }
 .timeline li { position: relative; display: flex; gap: 16px; padding: 0 0 32px 0; margin-left: -24px; }
@@ -221,7 +222,6 @@ a.card { text-decoration: none; }
   padding: 14px 16px;
   border: 1px solid rgba(255, 255, 255, .11); border-radius: 14px;
   background: linear-gradient(155deg, rgba(255, 255, 255, .05) 0%, rgba(10, 14, 24, .56) 55%, rgba(8, 12, 20, .72) 100%);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
 .hm-scroll { overflow-x: auto; scrollbar-width: none; }
 .hm-scroll::-webkit-scrollbar { display: none; }
@@ -257,9 +257,10 @@ a.card { text-decoration: none; }
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center;
   padding: 32px 24px 116px;
   background: none;
+  contain: layout style paint;
 }
 .site-footer--full {
-  min-height: 100vh; justify-content: space-between; padding: 120px 24px 116px;
+  min-height: 100svh; justify-content: space-between; padding: 120px 24px 116px;
   background:
     radial-gradient(ellipse 80% 55% at 50% 42%, rgba(45, 110, 195, .42) 0%, rgba(18, 42, 82, .22) 55%, transparent 100%),
     linear-gradient(180deg, rgba(10, 14, 24, 0) 0%, rgba(14, 34, 68, .78) 28%, rgba(18, 48, 92, .88) 62%, #060912 100%);
@@ -274,7 +275,6 @@ a.card { text-decoration: none; }
   width: 100%; padding: 12px 15px; border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, .14);
   background: rgba(255, 255, 255, .07);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   color: #fff; font: 400 14.5px/1.5 "DM Sans", system-ui, sans-serif;
   cursor: text; transition: border-color .2s ease, background-color .2s ease;
 }
@@ -317,7 +317,6 @@ a.card { text-decoration: none; }
 .contact-sent {
   margin-top: 28px; padding: 24px; border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
 .sent-title { font-size: 16px; font-weight: 500; color: #fff; }
 .ghost-btn, .retry-btn {
@@ -373,6 +372,10 @@ a.card { text-decoration: none; }
 @keyframes enter { from { opacity: 0; transform: translateY(20px); } }
 @keyframes fade-in { from { opacity: 0; } }
 .enter { animation: enter .8s ease-out backwards; animation-delay: calc(var(--i, 0) * 120ms); }
+@keyframes enter-nav { from { opacity: 0; transform: translateY(14px); } }
+.in-site .hero-bg { animation: none; }
+.in-site .mascot { transition: none; }
+.in-site .enter { animation: enter-nav .5s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
 
 /* Intro & full-screen homepage hero */
 .intro--home {
@@ -389,7 +392,6 @@ a.card { text-decoration: none; }
 }
 .scroll-cue:hover { color: rgba(255, 255, 255, .82); background: rgba(255, 255, 255, .07); }
 .scroll-cue svg { width: 20px; height: 20px; animation: cue-bob 2.2s ease-in-out infinite; }
-.scroll-cue.is-off svg { animation-play-state: paused; }
 @keyframes cue-bob { 50% { transform: translateY(4px); } }
 .intro--wide { margin-bottom: 24px; }
 
@@ -545,10 +547,6 @@ a.card { text-decoration: none; }
   .m-bubble.is-left { left: 4px; }
 }
 
-/* Scroll fade-in; site.js adds .reveal (so content stays visible without JS) and .in when on screen. */
-.reveal { opacity: 0; transform: translateY(12px); transition: opacity .6s ease-out, transform .6s ease-out; }
-.reveal.in { opacity: 1; transform: none; }
-
 /* A little larger on desktop; zoom scales text, spacing and widths together. */
 @media (min-width: 768px) {
   .col, .dock { zoom: 1.125; }
@@ -557,18 +555,19 @@ a.card { text-decoration: none; }
 
 .lite .mascot { display: none !important; }
 .lite .card, .lite .heatmap, .lite .contact-form input, .lite .contact-form textarea, .lite .contact-sent {
-  -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 14, 24, .78);
+  background: rgba(10, 14, 24, .78);
 }
 .lite .dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16, 18, 24, .92); }
-.lite .enter, .lite .hero-bg, .lite .scroll-cue svg { animation: none !important; }
-.lite .reveal { opacity: 1; transform: none; transition: none; }
+.lite .enter, .lite .hero-bg, .lite .scroll-cue svg, .lite .card-media:not(.is-loaded) { animation: none !important; }
+.lite .card-media:not(.is-loaded) { background: rgba(255, 255, 255, .06); }
 .lite .card:hover, .lite .card:hover .card-media, .lite .card--link:hover .card-arrow { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .dock a, .dock a::before, .dock a::after, .card, .card-media, .card-arrow, .social-link, .cta, .scroll-cue, .field-hint { transition: none; }
+  .dock a, .dock a::before, .dock a::after, .card, .card-media, .card-arrow, .social-link, .cta, .scroll-cue, .field-hint, .tags li.tag-more, .tags li.tag-more a { transition: none; }
   .card:hover, .card:hover .card-media, .card--link:hover .card-arrow, .social-link:hover { transform: none; }
   .enter, .hero-bg, .scroll-cue svg { animation: none; }
+  .card-media:not(.is-loaded) { animation: none; background: rgba(255, 255, 255, .06); }
   .m-wave .m-rig, .m-land *, .m-bounce *, .is-held .m-body-dangle { animation: none !important; }
   .m-bubble { transition: opacity .15s ease; transform: none; animation: none !important; }
 }

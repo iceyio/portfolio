@@ -88,10 +88,12 @@ func TestRoutes(t *testing.T) {
 		{"/projects", "Café Noire", 200},
 		{"/", `class="card card--link"`, 200},
 		{"/", `class="socials enter"`, 200},
+		{"/", "in-site", 200},
 		{"/", "https://github.com/iceyio", 200},
 		{"/", "https://x.com/icey_io", 200},
 		{"/", `id="skills"`, 200},
 		{"/", "All skills →", 200},
+		{"/", `href="/skills">+ more</a>`, 200},
 		{"/", `class="tags skills-summary"`, 200},
 		{"/", `data-tip="Skills"`, 200},
 		{"/", `hx-get="/commits"`, 200},
@@ -140,7 +142,6 @@ func TestRoutes(t *testing.T) {
 		{"/contributions", `class="heatmap"`, 200},
 		{"/contributions", "hm-l4", 200},
 		{"/contributions", "42 contributions in the last year", 200},
-		{"/static/site.js", "hero-bg-blur", 200},
 		{"/static/site.js", "scrollTo", 200},
 		{"/static/hero-hd.avif", "ftyp", 200},
 		{"/static/hero-hd.webp", "WEBP", 200},
@@ -240,6 +241,18 @@ func TestRoutes(t *testing.T) {
 			ti, li := strings.Index(s, "TempleOS VS Code Theme"), strings.Index(s, "Library Management System")
 			if ti < 0 || li < 0 || li < ti {
 				t.Errorf("/projects: expected Library Management System after TempleOS VS Code Theme, got temple=%d lib=%d", ti, li)
+			}
+			firstImgStart := strings.Index(s, `<img class="card-media"`)
+			if firstImgStart < 0 {
+				t.Errorf("/projects: missing card-media img")
+			} else {
+				firstImgEnd := strings.Index(s[firstImgStart:], ">")
+				if firstImgEnd > 0 && strings.Contains(s[firstImgStart:firstImgStart+firstImgEnd], `loading="lazy"`) {
+					t.Errorf("/projects: first card image should be eager, not lazy")
+				}
+			}
+			if !strings.Contains(s, `loading="lazy"`) {
+				t.Errorf("/projects: expected later card images to remain lazy-loaded")
 			}
 		}
 		if c.path == "/skills" {
@@ -653,7 +666,7 @@ image: /static/posts/cover.webp
 		"abs":       absURL,
 		"xhandle":   xHandle,
 		"turnstile": turnstileSiteKey,
-		"card":      func(p Project, lite bool) projectCard { return projectCard{Project: p, Lite: lite} },
+		"card":      func(p Project, lite bool, eager ...bool) projectCard { return projectCard{Project: p, Lite: lite, Eager: len(eager) > 0 && eager[0]} },
 	}).ParseFS(files, "templates/*.html"))
 	var blogBuf, postBuf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&blogBuf, "blog.html", page{Site: s, Title: "Blog"}); err != nil {
@@ -782,12 +795,22 @@ func TestCompressionAndCaching(t *testing.T) {
 		"/static/hero-hd.webp?v=",
 		"/static/hero.webp?v=",
 		"/static/hero.avif?v=",
-		"/static/hero-blur.avif?v=",
 		"/static/hero-sm.avif?v=",
 	} {
 		if !strings.Contains(string(cssPlain), heroURL) {
 			t.Errorf("style.css should fingerprint %s", heroURL)
 		}
+	}
+	if !strings.Contains(string(cssPlain), "height: 100lvh") {
+		t.Errorf("style.css missing height: 100lvh on .hero-bg for mobile scroll")
+	}
+	if !strings.Contains(string(cssPlain), ".in-site .hero-bg { animation: none; }") ||
+		!strings.Contains(string(cssPlain), "@keyframes enter-nav") ||
+		!strings.Contains(string(cssPlain), ".in-site .mascot { transition: none; }") {
+		t.Errorf("style.css missing .in-site transition overrides")
+	}
+	if !strings.Contains(string(cssPlain), "@keyframes shimmer") || !strings.Contains(string(cssPlain), "color: transparent; font-size: 0;") {
+		t.Errorf("style.css missing skeleton shimmer or hidden alt-text styles")
 	}
 	if !strings.Contains(string(cssPlain), "-webkit-tap-highlight-color: transparent") {
 		t.Errorf("style.css missing -webkit-tap-highlight-color: transparent for mobile mascot")
