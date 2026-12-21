@@ -44,10 +44,26 @@
 
   const PROX = 240;
   const HOLD_MS = 180;
-  const DRAG_PX = 8;
+  const DRAG_PX = 6;
   const FLING_SPEED = 950;
   const EDGE_FLING_SPEED = 650;
   const GRAVITY_FLING = 1900;
+  const POS_KEY = "mascot-pos";
+
+  const loadPos = () => {
+    try {
+      const raw = sessionStorage.getItem(POS_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+    } catch { return null; }
+  };
+  const savePos = (x, y) => {
+    try { sessionStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(x), y: Math.round(y) })); } catch {}
+  };
+  const clearPos = () => {
+    try { sessionStorage.removeItem(POS_KEY); } catch {}
+  };
 
   function mascot(el) {
     const d = el.dataset;
@@ -84,7 +100,7 @@
     applyFacing();
 
     let state = "idle"; // "idle" | "held" | "flung" | "dismissed"
-    let posX = 0, posY = 0, vx = 0, vy = 0;
+    let posX = 0, posY = 0, vx = 0, vy = 0, posRestored = false;
     let swingAngle = 0, swingVel = 0, flingRot = 0, flingSpin = 0;
     let minX = -200, maxX = 0, minY = -200, maxY = 0;
     let baseRect = el.getBoundingClientRect();
@@ -127,9 +143,30 @@
       maxX = Math.max(minX, innerWidth - baseRect.right - 8);
       minY = Math.min(0, -(baseRect.top - 8));
       maxY = Math.max(minY, innerHeight - baseRect.bottom - 8);
-      if (state === "idle") {
-        posX = clamp(posX, minX, maxX);
-        posY = clamp(posY, minY, maxY);
+      if (!posRestored) {
+        posRestored = true;
+        const saved = loadPos();
+        if (saved) {
+          if (saved.x < minX - 16 || saved.x > maxX + 16 || saved.y < minY - 16 || saved.y > maxY + 16) {
+            posX = 0;
+            posY = 0;
+            clearPos();
+          } else {
+            posX = clamp(saved.x, minX, maxX);
+            posY = clamp(saved.y, minY, maxY);
+          }
+        }
+      } else if (state === "idle") {
+        if (posX < minX - 16 || posX > maxX + 16 || posY < minY - 16 || posY > maxY + 16) {
+          posX = 0;
+          posY = 0;
+          clearPos();
+        } else {
+          posX = clamp(posX, minX, maxX);
+          posY = clamp(posY, minY, maxY);
+          if (posX || posY) savePos(posX, posY);
+          else clearPos();
+        }
       }
       applyPos();
       if (state === "idle") {
@@ -305,9 +342,9 @@
     const revealMascot = () => {
       if (ready || state === "dismissed") return;
       ready = true;
+      measureBase();
       el.classList.remove("is-loading");
       if (!reduce) el.classList.add("m-idle");
-      measureBase();
       scheduleWander(2200 + Math.random() * 1400);
       setTimeout(() => {
         if (visible && !document.hidden && state === "idle") {
@@ -428,9 +465,15 @@
       }
     };
 
+    const onActiveTouchMove = (e) => {
+      if (activePid !== null && e.cancelable) e.preventDefault();
+    };
+    addEventListener("touchmove", onActiveTouchMove, { passive: false });
+
     function dismiss() {
       if (state === "dismissed") return;
       state = "dismissed";
+      clearPos();
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       clearTimeout(blinkTimer);
@@ -444,6 +487,7 @@
       if (secIO) secIO.disconnect();
       if (visIO) visIO.disconnect();
       removeEventListener("resize", onResize);
+      removeEventListener("touchmove", onActiveTouchMove);
       if (finePointer) {
         removeEventListener("pointermove", onWinPointerMove);
         removeEventListener("mouseout", onWinMouseOut);
@@ -463,6 +507,7 @@
       posX = clamp(posX, minX, maxX);
       posY = clamp(posY, minY, maxY);
       applyPos();
+      savePos(posX, posY);
       syncFacing();
       syncBubbleEdge();
       mouthLocked = false;
@@ -605,6 +650,7 @@
         (rect.bottom > innerHeight - 60 && rvy > 250);
 
       if (speed >= FLING_SPEED || (nearEdgeOut && speed >= EDGE_FLING_SPEED)) {
+        clearPos();
         state = "flung";
         el.classList.add("is-flung");
         vx = rvx;
@@ -623,6 +669,7 @@
     };
 
     const target = hitArea || el;
+    target.addEventListener("touchmove", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
     target.addEventListener("pointerdown", (e) => {
       if (!ready || state === "flung" || state === "dismissed") return;

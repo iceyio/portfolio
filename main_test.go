@@ -206,6 +206,12 @@ func TestRoutes(t *testing.T) {
 			if strings.Contains(s, `class="label"`) {
 				t.Errorf("/: unexpected eyebrow label still present")
 			}
+			if strings.Contains(s, `>↗<`) {
+				t.Errorf("/: unexpected raw arrow emoji >↗< in card")
+			}
+			if !strings.Contains(s, `<span class="card-arrow" aria-hidden="true"><svg`) {
+				t.Errorf("/: expected inline SVG inside .card-arrow")
+			}
 			for _, placeholder := range []string{"Hi, I'm", "Your Name", `class="chip"`, `data-tip="GitHub"`, `class="skill-card"`} {
 				if strings.Contains(s, placeholder) {
 					t.Errorf("/: unexpected placeholder/chip/dock-github/skill-card %q still present", placeholder)
