@@ -9,7 +9,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; cursor: var(--cur); }
+html { scroll-behavior: smooth; cursor: var(--cur); -webkit-tap-highlight-color: transparent; }
 html:not(.show-scrollbar) { scrollbar-width: none; -ms-overflow-style: none; }
 html:not(.show-scrollbar)::-webkit-scrollbar, html:not(.show-scrollbar) body::-webkit-scrollbar { display: none; }
 
@@ -553,6 +553,19 @@ a.card { text-decoration: none; }
   .intro--home { min-height: calc(100svh / 1.125 - 96px); }
 }
 
+/* Touch devices: shorter entrance, no live dock blur, and no entrance on homepage sections that start
+   below the full-screen hero; phone GPUs dropped frames compositing all of them at once. */
+@media (hover: none) and (pointer: coarse) {
+  .hero-bg { animation-duration: .6s; }
+  .enter { animation: enter-nav .45s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+  .in-site .enter { animation-duration: .3s; animation-delay: calc(var(--i, 0) * 40ms); }
+  body:not(.page-sub) .col > .enter, body:not(.page-sub) .site-footer .enter { animation: none; }
+  .dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16, 18, 24, .92); }
+  /* No blue tap flash or long-press selection on controls; body text stays selectable. */
+  a, button, summary, label, .dock, .card, .scroll-cue { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  ::selection { background: rgba(255, 255, 255, .24); color: #fff; }
+}
+
 .lite .mascot { display: none !important; }
 .lite .card, .lite .heatmap, .lite .contact-form input, .lite .contact-form textarea, .lite .contact-sent {
   background: rgba(10, 14, 24, .78);
@@ -566,7 +579,7 @@ a.card { text-decoration: none; }
   html { scroll-behavior: auto; }
   .dock a, .dock a::before, .dock a::after, .card, .card-media, .card-arrow, .social-link, .cta, .scroll-cue, .field-hint, .tags li.tag-more, .tags li.tag-more a { transition: none; }
   .card:hover, .card:hover .card-media, .card--link:hover .card-arrow, .social-link:hover { transform: none; }
-  .enter, .hero-bg, .scroll-cue svg { animation: none; }
+  .enter, .in-site .enter, .hero-bg, .scroll-cue svg { animation: none; }
   .card-media:not(.is-loaded) { animation: none; background: rgba(255, 255, 255, .06); }
   .m-wave .m-rig, .m-land *, .m-bounce *, .is-held .m-body-dangle { animation: none !important; }
   .m-bubble { transition: opacity .15s ease; transform: none; animation: none !important; }

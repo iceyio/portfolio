@@ -272,7 +272,9 @@
       } else {
         const hydrate = () => {
           if (stopped) return;
-          const src = (root.classList.contains("low-net") && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
+          // The 1024px atlas is already sharp at phone/tablet mascot sizes (max 165px) and decodes 4x faster.
+          const small = root.classList.contains("low-net") || matchMedia("(max-width: 768px)").matches;
+          const src = (small && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
           atlas.addEventListener("load", finishReady, { once: true });
           atlas.addEventListener("error", finishError, { once: true });
           atlas.setAttribute("href", src);
