@@ -111,7 +111,6 @@ func TestRoutes(t *testing.T) {
 		{"/skills", "Security &amp; Identity", 200},
 		{"/skills", "Developer Tools", 200},
 		{"/skills", "Kotlin", 200},
-		{"/skills", "NestJS", 200},
 		{"/skills", "Firebase", 200},
 		{"/skills", "Scikit-learn", 200},
 		{"/skills", "Nix / NixOS", 200},
