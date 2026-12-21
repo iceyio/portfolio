@@ -529,6 +529,13 @@ func TestCommitsFallbackAndCache(t *testing.T) {
 	if !strings.Contains(string(body), "Fallback commit /repos/someone/a/commits/sha1") {
 		t.Fatalf("expected stale cache to be preserved on error, got %q", string(body))
 	}
+	// Step 2 refreshed in the background; let it finish so it cannot race step 3's counters and cache reset.
+	commitCache.Lock()
+	refreshing := commitCache.done
+	commitCache.Unlock()
+	if refreshing != nil {
+		<-refreshing
+	}
 
 	// 3. Fallback stops immediately on 403 from /repos/.../commits/...
 	resetGitHubCaches()
