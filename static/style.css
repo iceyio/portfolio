@@ -271,6 +271,7 @@ a.card { text-decoration: none; }
 .contact-form input:focus, .contact-form textarea:focus {
   outline: none; border-color: rgba(255, 255, 255, .46); background: rgba(255, 255, 255, .1);
 }
+.cf-turnstile:not(.show) { height: 0; overflow: hidden; margin-top: -12px; } /* hidden until Cloudflare asks for a click; -12px cancels the form gap */
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .field { position: relative; }
 .field-hint {

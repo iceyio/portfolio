@@ -46,11 +46,12 @@ func newMux() http.Handler {
 	rigCSS := loadRigCSS(files)
 
 	funcs := template.FuncMap{
-		"year":    func() int { return time.Now().Year() },
-		"asset":   store.assetURL,
-		"thumb":   store.thumbURL,
-		"abs":     absURL,
-		"xhandle": xHandle,
+		"year":      func() int { return time.Now().Year() },
+		"asset":     store.assetURL,
+		"thumb":     store.thumbURL,
+		"abs":       absURL,
+		"xhandle":   xHandle,
+		"turnstile": turnstileSiteKey,
 	}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/*.html"))
 	pages := newPageCache(tmpl, rigCSS)
@@ -129,6 +130,9 @@ func main() {
 	if hasKey && strings.TrimSpace(os.Getenv("CONTACT_FROM")) == "" {
 		// The fallback sender is site.Email; mail sent through Brevo from a domain you don't control fails DMARC.
 		log.Print("warning: CONTACT_FROM is not set; contact mail is sent as " + site.Email + " and will likely land in spam. Set it to an address on a domain verified in Brevo")
+	}
+	if (strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")) == "") != (strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")) == "") {
+		log.Print("warning: only one of TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY is set; Turnstile stays off until both are")
 	}
 	warmGitHubCaches(site.GitHubUser)
 	srv := &http.Server{

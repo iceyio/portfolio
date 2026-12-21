@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -22,6 +23,45 @@ import (
 
 var brevoAPI = "https://api.brevo.com/v3/smtp/email" // tests point this at a fake server
 var brevoClient = &http.Client{Timeout: 8 * time.Second}
+
+var turnstileAPI = "https://challenges.cloudflare.com/turnstile/v0/siteverify" // tests point this at a fake server
+var turnstileClient = &http.Client{Timeout: 5 * time.Second}
+
+// turnstileSiteKey is empty unless both keys are set; then the form shows the widget and the server requires a token.
+func turnstileSiteKey() string {
+	if strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")) == "" {
+		return ""
+	}
+	return strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY"))
+}
+
+// verifyTurnstile fails closed: if Cloudflare cannot be reached, the message is not sent.
+func verifyTurnstile(ctx context.Context, token string) (bool, error) {
+	if turnstileSiteKey() == "" {
+		return true, nil
+	}
+	if token == "" || len(token) > 2048 { // Cloudflare caps tokens at 2048 characters
+		return false, nil
+	}
+	form := url.Values{"secret": {strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY"))}, "response": {token}}
+	req, err := http.NewRequestWithContext(ctx, "POST", turnstileAPI, strings.NewReader(form.Encode()))
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("content-type", "application/x-www-form-urlencoded")
+	res, err := turnstileClient.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer res.Body.Close()
+	var out struct {
+		Success bool `json:"success"`
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&out); err != nil {
+		return false, fmt.Errorf("turnstile status %s: %w", res.Status, err)
+	}
+	return out.Success, nil
+}
 
 type ContactForm struct {
 	Name, Email, Message, Error string
@@ -239,6 +279,20 @@ func handleContact(tmpl *template.Template, rigCSS template.CSS) http.HandlerFun
 		}
 		if message == "" || utf8.RuneCountInString(message) > 4000 {
 			form.Error = "Please enter a message (up to 4000 characters)."
+			renderContact(w, r, tmpl, rigCSS, form)
+			return
+		}
+
+		// Before the rate limit, so bots that fail the check never use up the daily cap.
+		ok, err := verifyTurnstile(r.Context(), r.FormValue("cf-turnstile-response"))
+		if err != nil {
+			log.Print("turnstile verify: ", err)
+			form.Error = "Could not verify your message right now. Please try again later."
+			renderContact(w, r, tmpl, rigCSS, form)
+			return
+		}
+		if !ok {
+			form.Error = "Please complete the verification check, then send again."
 			renderContact(w, r, tmpl, rigCSS, form)
 			return
 		}

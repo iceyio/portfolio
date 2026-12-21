@@ -594,11 +594,12 @@ image: /static/posts/cover.webp
 	}
 
 	tmpl := template.Must(template.New("").Funcs(template.FuncMap{
-		"year":    func() int { return 2026 },
-		"asset":   func(p string) string { return p },
-		"thumb":   func(p string) string { return p },
-		"abs":     absURL,
-		"xhandle": xHandle,
+		"year":      func() int { return 2026 },
+		"asset":     func(p string) string { return p },
+		"thumb":     func(p string) string { return p },
+		"abs":       absURL,
+		"xhandle":   xHandle,
+		"turnstile": turnstileSiteKey,
 	}).ParseFS(files, "templates/*.html"))
 	var blogBuf, postBuf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&blogBuf, "blog.html", page{Site: s, Title: "Blog"}); err != nil {
@@ -1079,5 +1080,71 @@ func TestSEOFilesAndHead(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != 404 || res.Header.Get("Content-Encoding") != "br" {
 		t.Errorf("lite 404: %d %q", res.StatusCode, res.Header.Get("Content-Encoding"))
+	}
+}
+
+func TestContactTurnstile(t *testing.T) {
+	resetContactLimit()
+	var gotSecret, gotToken string
+	verify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		gotSecret, gotToken = r.FormValue("secret"), r.FormValue("response")
+		fmt.Fprintf(w, `{"success":%t}`, gotToken == "good-token")
+	}))
+	defer verify.Close()
+	oldAPI := turnstileAPI
+	turnstileAPI = verify.URL
+	defer func() { turnstileAPI = oldAPI }()
+	t.Setenv("BREVO_API_KEY", "")
+	t.Setenv("CONTACT_DEV", "1")
+	t.Setenv("TURNSTILE_SITE_KEY", "site-key-123")
+	t.Setenv("TURNSTILE_SECRET_KEY", "secret-456")
+
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+	post := func(token string) string {
+		vals := url.Values{"name": {"Alex"}, "email": {"alex@example.com"}, "message": {"Hi"}}
+		if token != "" {
+			vals.Set("cf-turnstile-response", token)
+		}
+		req, _ := http.NewRequest("POST", srv.URL+"/contact", strings.NewReader(vals.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("HX-Request", "true")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		return string(body)
+	}
+
+	if body := post(""); !strings.Contains(body, "verification check") || !strings.Contains(body, `data-sitekey="site-key-123"`) {
+		t.Fatalf("missing token: want verification error and widget, got %q", body)
+	}
+	if body := post("bad-token"); !strings.Contains(body, "verification check") {
+		t.Fatalf("bad token: want verification error, got %q", body)
+	}
+	contactLimit.Lock()
+	used := len(contactLimit.all)
+	contactLimit.Unlock()
+	if used != 0 {
+		t.Fatalf("failed checks used %d of the daily cap, want 0", used)
+	}
+	if body := post("good-token"); !strings.Contains(body, "Message sent") {
+		t.Fatalf("good token: want sent, got %q", body)
+	}
+	if gotSecret != "secret-456" || gotToken != "good-token" {
+		t.Fatalf("siteverify got secret %q token %q", gotSecret, gotToken)
+	}
+
+	verify.Close() // Cloudflare unreachable: fail closed
+	if body := post("good-token"); !strings.Contains(body, "Could not verify") {
+		t.Fatalf("siteverify down: want fail-closed error, got %q", body)
+	}
+
+	t.Setenv("TURNSTILE_SECRET_KEY", "") // only one key set: Turnstile off
+	if body := post(""); !strings.Contains(body, "Message sent") || strings.Contains(body, "cf-turnstile") {
+		t.Fatalf("turnstile off: want sent without widget, got %q", body)
 	}
 }

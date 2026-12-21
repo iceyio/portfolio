@@ -133,7 +133,7 @@ function validateContact(form) {
 
 document.addEventListener("submit", (e) => {
   const form = e.target;
-  if (form && form.id === "contact-form" && !validateContact(form)) {
+  if (form && form.id === "contact-form" && (!validateContact(form) || holdForTurnstile(form))) {
     e.preventDefault();
     e.stopImmediatePropagation();
   }
@@ -146,18 +146,21 @@ document.addEventListener("input", (e) => {
   const field = e.target.closest && e.target.closest(".field.has-hint");
   if (field) field.classList.remove("has-hint");
 });
+const setFormError = (form, msg) => {
+  let err = form.querySelector(".form-err");
+  if (!err) {
+    err = document.createElement("p");
+    err.className = "form-err";
+    err.setAttribute("role", "alert");
+    form.insertBefore(err, form.querySelector('button[type="submit"]'));
+  }
+  err.textContent = msg;
+};
 const showContactNetworkError = (e) => {
   const el = e.target;
   if (!el) return;
   if (el.id === "contact-form") {
-    let err = el.querySelector(".form-err");
-    if (!err) {
-      err = document.createElement("p");
-      err.className = "form-err";
-      err.setAttribute("role", "alert");
-      el.insertBefore(err, el.querySelector('button[type="submit"]'));
-    }
-    err.textContent = "Could not reach the server. Please check your connection and try again.";
+    setFormError(el, "Could not reach the server. Please check your connection and try again.");
     return;
   }
   if (e.type === "htmx:responseError") {
@@ -166,6 +169,82 @@ const showContactNetworkError = (e) => {
   }
   retryFragment(el);
 };
+// Turnstile: the script preloads on first focus in the contact form, the check runs only when Send is
+// pressed, and the widget stays hidden unless Cloudflare needs the visitor to click it.
+let turnstileWaiting = null; // form that pressed Send before the script finished loading
+const loadTurnstile = () => {
+  if (document.getElementById("cf-turnstile-js")) return;
+  const s = document.createElement("script");
+  s.id = "cf-turnstile-js";
+  s.async = true;
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad";
+  document.head.appendChild(s);
+};
+const stopSending = (form) => {
+  delete form.dataset.verifying;
+  form.classList.remove("htmx-request");
+};
+const renderTurnstile = () => {
+  const box = document.querySelector("#contact-form .cf-turnstile");
+  if (!box || !window.turnstile || box.dataset.widget) return box;
+  const form = box.closest("form");
+  box.dataset.widget = turnstile.render(box, {
+    sitekey: box.dataset.sitekey,
+    theme: "dark",
+    size: "flexible",
+    appearance: "interaction-only",
+    execution: "execute",
+    "before-interactive-callback": () => {
+      box.classList.add("show");
+      form.classList.remove("htmx-request"); // waiting on the visitor's click, not sending
+    },
+    callback: () => {
+      if (!form.dataset.verifying) return; // e.g. a background token refresh, not a Send
+      stopSending(form);
+      form.requestSubmit();
+    },
+    "error-callback": () => {
+      stopSending(form);
+      setFormError(form, "Could not verify you are human. Please try again.");
+      return true;
+    },
+  });
+  return box;
+};
+const runTurnstile = (form) => {
+  if (!window.turnstile) {
+    turnstileWaiting = form;
+    loadTurnstile();
+    return;
+  }
+  turnstile.execute(renderTurnstile());
+};
+window.onTurnstileLoad = () => {
+  renderTurnstile();
+  if (turnstileWaiting) runTurnstile(turnstileWaiting);
+  turnstileWaiting = null;
+};
+// True when the send must wait for a Turnstile token; starts the check if it is not running.
+function holdForTurnstile(form) {
+  const token = form.querySelector('[name="cf-turnstile-response"]');
+  if (!form.querySelector(".cf-turnstile") || (token && token.value)) return false;
+  if (!form.dataset.verifying) {
+    form.dataset.verifying = "1";
+    form.classList.add("htmx-request"); // shows "Sending…" while the check runs
+    runTurnstile(form);
+  }
+  return true;
+}
+document.addEventListener("focusin", (e) => {
+  const form = e.target.closest && e.target.closest("#contact-form");
+  if (form && form.querySelector(".cf-turnstile")) loadTurnstile();
+});
+// Each form swap (error, "Send another") brings an empty widget box; tokens are single-use anyway.
+document.body.addEventListener("htmx:beforeSwap", () => {
+  const box = document.querySelector("#contact-form .cf-turnstile[data-widget]");
+  if (box && window.turnstile) turnstile.remove(box.dataset.widget);
+});
+document.body.addEventListener("htmx:afterSwap", renderTurnstile);
 document.addEventListener("htmx:sendError", showContactNetworkError);
 document.addEventListener("htmx:timeout", showContactNetworkError);
 document.addEventListener("htmx:responseError", showContactNetworkError);

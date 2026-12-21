@@ -81,6 +81,7 @@
     <textarea name="message" placeholder="Your message…" rows="4" maxlength="4000" required aria-label="Your message">{{.Message}}</textarea>
     <span class="field-hint" role="alert"></span>
   </div>
+  {{with turnstile}}<div class="cf-turnstile" data-sitekey="{{.}}"></div>{{end}}
   {{if .Error}}<p class="form-err" role="alert">{{.Error}}</p>{{end}}
   <button type="submit" class="cta"><span class="cta-idle">Send message →</span><span class="cta-busy">Sending…</span></button>
 </form>

@@ -23,6 +23,8 @@ reach it as `portfolio:8080`. No host port is published.
    CONTACT_FROM=hello@immanuelisaiah.dev
    CONTACT_TO=you@example.com
    GITHUB_TOKEN=...   # optional, raises the GitHub API rate limit
+   TURNSTILE_SITE_KEY=...     # optional, both keys turn on the Cloudflare Turnstile check on the contact form
+   TURNSTILE_SECRET_KEY=...
    ENV
    chmod 600 /opt/portfolio/.env
    ```
