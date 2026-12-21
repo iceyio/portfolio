@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"html/template"
 	"io"
@@ -84,7 +85,7 @@ func TestRoutes(t *testing.T) {
 		{"/projects", "https://modrinth.com/plugin/spiral-smp-essentials", 200},
 		{"/", "Boss Mike Storefront", 200},
 		{"/", "Boss Mike Meat Trading", 200},
-		{"/", "Café Noire", 200},
+		{"/projects", "Café Noire", 200},
 		{"/", `class="card card--link"`, 200},
 		{"/", `class="socials enter"`, 200},
 		{"/", "https://github.com/iceyio", 200},
@@ -589,9 +590,11 @@ image: /static/posts/cover.webp
 	}
 
 	tmpl := template.Must(template.New("").Funcs(template.FuncMap{
-		"year":  func() int { return 2026 },
-		"asset": func(p string) string { return p },
-		"thumb": func(p string) string { return p },
+		"year":    func() int { return 2026 },
+		"asset":   func(p string) string { return p },
+		"thumb":   func(p string) string { return p },
+		"abs":     absURL,
+		"xhandle": xHandle,
 	}).ParseFS(files, "templates/*.html"))
 	var blogBuf, postBuf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&blogBuf, "blog.html", page{Site: s, Title: "Blog"}); err != nil {
@@ -935,5 +938,142 @@ func TestHeatmapLayoutAndEmptyFragment(t *testing.T) {
 	res.Body.Close()
 	if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
 		t.Errorf("empty /contributions Cache-Control = %q, want no-store", cc)
+	}
+}
+
+func TestSEOFilesAndHead(t *testing.T) {
+	srv := httptest.NewServer(newMux())
+	defer srv.Close()
+	get := func(path string) (int, string, http.Header) {
+		t.Helper()
+		res, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(body), res.Header
+	}
+
+	code, robots, _ := get("/robots.txt")
+	if code != 200 || !strings.Contains(robots, "Sitemap: "+site.URL+"/sitemap.xml") || !strings.Contains(robots, "Disallow: /contact") {
+		t.Errorf("robots.txt: %d %q", code, robots)
+	}
+
+	code, sm, hdr := get("/sitemap.xml")
+	var urlset struct {
+		URLs []struct {
+			Loc string `xml:"loc"`
+		} `xml:"url"`
+	}
+	if err := xml.Unmarshal([]byte(sm), &urlset); err != nil || code != 200 || !strings.HasPrefix(hdr.Get("Content-Type"), "application/xml") {
+		t.Fatalf("sitemap: %d %v %q", code, err, sm)
+	}
+	locs := map[string]bool{}
+	for _, u := range urlset.URLs {
+		locs[u.Loc] = true
+	}
+	for _, want := range []string{"/", "/projects", "/skills", "/blog", "/blog/hello-world"} {
+		if !locs[site.URL+want] {
+			t.Errorf("sitemap missing %s", want)
+		}
+	}
+
+	code, feed, _ := get("/feed.xml")
+	var rss struct {
+		Channel struct {
+			Items []struct {
+				Link    string `xml:"link"`
+				PubDate string `xml:"pubDate"`
+			} `xml:"item"`
+		} `xml:"channel"`
+	}
+	if err := xml.Unmarshal([]byte(feed), &rss); err != nil || code != 200 || len(rss.Channel.Items) != len(site.Posts) {
+		t.Fatalf("feed: %d %v %q", code, err, feed)
+	}
+	if rss.Channel.Items[0].Link != site.URL+"/blog/hello-world" || rss.Channel.Items[0].PubDate == "" {
+		t.Errorf("feed item: %+v", rss.Channel.Items[0])
+	}
+
+	code, mf, _ := get("/site.webmanifest")
+	var manifest struct {
+		Name  string `json:"name"`
+		Icons []struct {
+			Src string `json:"src"`
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal([]byte(mf), &manifest); err != nil || code != 200 || len(manifest.Icons) != 2 {
+		t.Fatalf("manifest: %d %v %q", code, err, mf)
+	}
+	for _, ic := range manifest.Icons {
+		if c, _, _ := get(ic.Src); c != 200 {
+			t.Errorf("manifest icon %s: %d", ic.Src, c)
+		}
+	}
+
+	code, llms, _ := get("/llms.txt")
+	if code != 200 || !strings.HasPrefix(llms, "# "+site.Name) || !strings.Contains(llms, "Ryzen Power Manager") || !strings.Contains(llms, "mailto:"+site.Email) {
+		t.Errorf("llms.txt: %d %q", code, llms)
+	}
+
+	if code, ico, _ := get("/favicon.ico"); code != 200 || len(ico) == 0 {
+		t.Errorf("favicon.ico: %d", code)
+	}
+
+	_, home, _ := get("/")
+	for _, want := range []string{
+		"<title>Immanuel Isaiah - Full-Stack &amp; AI Engineer</title>",
+		`<link rel="canonical" href="` + site.URL + `/">`,
+		`<meta property="og:image" content="` + site.URL + `/static/og.jpg?v=`,
+		`<meta name="twitter:creator" content="@icey_io">`,
+		`<link rel="manifest" href="/site.webmanifest">`,
+		`href="mailto:` + site.Email + `"`,
+		`type="application/rss+xml"`,
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("home head missing %q", want)
+		}
+	}
+	_, projects, _ := get("/projects")
+	if !strings.Contains(projects, "<title>Projects - Immanuel Isaiah</title>") {
+		t.Error("projects title should use the - separator")
+	}
+
+	ldRe := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
+	for path, wantType := range map[string]string{"/": "Person", "/projects": "ItemList", "/blog/hello-world": "BlogPosting"} {
+		_, body, _ := get(path)
+		m := ldRe.FindStringSubmatch(body)
+		if m == nil {
+			t.Errorf("%s: no JSON-LD", path)
+			continue
+		}
+		var v any
+		if err := json.Unmarshal([]byte(m[1]), &v); err != nil {
+			t.Errorf("%s: JSON-LD does not parse: %v\n%s", path, err, m[1])
+		}
+		if !strings.Contains(m[1], `"`+wantType+`"`) {
+			t.Errorf("%s: JSON-LD missing type %s", path, wantType)
+		}
+	}
+
+	for _, path := range []string{"/nope", "/blog/nope", "/a/b/c"} {
+		code, body, hdr := get(path)
+		if code != 404 || !strings.Contains(body, "Page not found") || !strings.Contains(body, `content="noindex"`) || strings.Contains(body, `rel="canonical"`) {
+			t.Errorf("%s: got %d, want styled 404 page", path, code)
+		}
+		if hdr.Get("Content-Type") != "text/html; charset=utf-8" {
+			t.Errorf("%s: content type %q", path, hdr.Get("Content-Type"))
+		}
+	}
+	req, _ := http.NewRequest("GET", srv.URL+"/nope", nil)
+	req.Header.Set("Save-Data", "on")
+	req.Header.Set("Accept-Encoding", "br")
+	res, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 404 || res.Header.Get("Content-Encoding") != "br" {
+		t.Errorf("lite 404: %d %q", res.StatusCode, res.Header.Get("Content-Encoding"))
 	}
 }

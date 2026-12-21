@@ -3,8 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Title}}{{.Title}} · {{end}}{{.Name}}</title>
-  <meta name="description" content="{{if .Post.Summary}}{{.Post.Summary}}{{else}}{{.Tagline}}{{end}}">
+  <title>{{if .Title}}{{.Title}} - {{.Name}}{{else}}{{.Name}} - {{.Role}}{{end}}</title>
+  <meta name="description" content="{{.Desc}}">
+  {{- if .NotFound}}
+  <meta name="robots" content="noindex">
+  {{- else}}
+  <link rel="canonical" href="{{abs .Path}}">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta property="og:type" content="{{if .Post.Slug}}article{{else}}website{{end}}">
+  <meta property="og:site_name" content="{{.Name}}">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="{{if .Title}}{{.Title}} - {{.Name}}{{else}}{{.Name}} - {{.Role}}{{end}}">
+  <meta property="og:description" content="{{.Desc}}">
+  <meta property="og:url" content="{{abs .Path}}">
+  {{- if .Post.Image}}
+  <meta property="og:image" content="{{abs (asset .Post.Image)}}">
+  {{- if .Post.ImgW}}
+  <meta property="og:image:width" content="{{.Post.ImgW}}">
+  <meta property="og:image:height" content="{{.Post.ImgH}}">
+  {{- end}}
+  <meta property="og:image:alt" content="{{.Post.Title}}">
+  {{- else}}
+  <meta property="og:image" content="{{abs (asset "/static/og.jpg")}}">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="675">
+  <meta property="og:image:alt" content="{{.Name}}, {{.Role}}">
+  {{- end}}
+  <meta name="twitter:card" content="summary_large_image">
+  {{- with xhandle}}
+  <meta name="twitter:creator" content="{{.}}">
+  {{- end}}
+  {{- end}}
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{asset "/static/icon-32.png"}}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{asset "/static/icon-192.png"}}">
+  <link rel="apple-touch-icon" href="{{asset "/static/icon-180.png"}}">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="alternate" type="application/rss+xml" title="{{.Name}} - Blog" href="/feed.xml">
+  <meta name="theme-color" content="#0a0a0a">
+  {{- with .LD}}
+  <script type="application/ld+json">{{.}}</script>
+  {{- end}}
   <script>(function(){var d=document.documentElement,c=navigator.connection,s=c&&(c.saveData||/2g/.test(c.effectiveType||"")),m=navigator.deviceMemory,n=navigator.hardwareConcurrency,r=matchMedia("(prefers-reduced-motion: reduce)").matches;if(s)d.classList.add("lite","save-data");else if((m&&m<=2)||(n&&n<=2)||r)d.classList.add("lite")})();</script>
   {{if not .Lite}}<style>@font-face{font-family:"DM Sans";font-style:normal;font-weight:400 600;font-display:swap;src:url({{asset "/static/fonts/dm-sans-latin.woff2"}}) format("woff2")}@font-face{font-family:"Montserrat";font-style:normal;font-weight:600;font-display:swap;src:url({{asset "/static/fonts/montserrat-600-latin.woff2"}}) format("woff2")}</style>{{end}}
   {{if not .Title}}<meta name="htmx-config" content='{"timeout":8000}'>{{end}}
@@ -55,6 +95,7 @@
     <section id="contact" class="contact-hero">
       <h2 class="big">Get in Touch</h2>
       {{template "contact-form" .Contact}}
+      {{if .Email}}<p class="contact-alt">Or email me at <a href="mailto:{{.Email}}">{{.Email}}</a></p>{{end}}
     </section>
     {{end}}
     <div class="foot">

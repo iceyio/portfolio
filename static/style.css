@@ -254,6 +254,8 @@ a.card { text-decoration: none; }
 }
 .contact-hero { margin: auto 0; width: 100%; max-width: 520px; }
 .contact-hero .big { font-size: clamp(40px, 7vw, 66px); letter-spacing: -.03em; }
+.contact-alt { margin-top: 18px; font-size: 14px; color: var(--muted); }
+.contact-alt a { color: var(--text); text-underline-offset: 3px; }
 .contact-form { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; text-align: left; position: relative; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .contact-form input, .contact-form textarea {

@@ -251,6 +251,11 @@ func acceptsEncoding(r *http.Request, target string) bool {
 // writeBlob picks the best encoding the client accepts; http.ServeContent then handles
 // If-None-Match (304), HEAD, Range and Content-Length.
 func writeBlob(w http.ResponseWriter, r *http.Request, b compressedBlob) {
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(encodeBlob(w, r, b)))
+}
+
+// encodeBlob sets the blob's headers and returns the body in the encoding this client takes.
+func encodeBlob(w http.ResponseWriter, r *http.Request, b compressedBlob) []byte {
 	h := w.Header()
 	h.Set("ETag", b.etag)
 	h.Set("Content-Type", b.contentType)
@@ -269,7 +274,7 @@ func writeBlob(w http.ResponseWriter, r *http.Request, b compressedBlob) {
 		h.Set("Content-Length", strconv.Itoa(len(payload)))
 		r.Header.Del("Range")
 	}
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(payload))
+	return payload
 }
 
 func isSaveData(r *http.Request) bool {
@@ -308,6 +313,16 @@ func (pc *pageCache) renderOne(tmplName string, data page) compressedBlob {
 func (pc *pageCache) build() map[string]pageVariant {
 	m := make(map[string]pageVariant, 4+len(site.Posts))
 	add := func(route, tmplName string, base page) {
+		if base.Path == "" && route != notFoundRoute {
+			base.Path = route
+		}
+		if base.Desc == "" {
+			base.Desc = pageDesc(route)
+			if base.Post.Summary != "" {
+				base.Desc = base.Post.Summary
+			}
+		}
+		base.LD = jsonLD(route, base.Post)
 		n := base
 		n.Lite = false
 		n.RigCSS = pc.rigCSS
@@ -325,7 +340,30 @@ func (pc *pageCache) build() map[string]pageVariant {
 	for _, p := range site.Posts {
 		add("/blog/"+p.Slug, "post.html", page{Site: site, Title: p.Title, Post: p, Body: p.Body})
 	}
+	add(notFoundRoute, "404.html", page{Site: site, Title: "Page not found", NotFound: true})
 	return m
+}
+
+const notFoundRoute = "404" // not a path, so no request can reach it through serve
+
+// serveNotFound sends the pre-rendered 404 page with a 404 status.
+func (pc *pageCache) serveNotFound(w http.ResponseWriter, r *http.Request) {
+	pc.ensureYear(time.Now().Year())
+	pc.mu.RLock()
+	v := pc.pages[notFoundRoute]
+	pc.mu.RUnlock()
+	b := v.normal
+	if isSaveData(r) {
+		b = v.lite
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Add("Vary", "Save-Data")
+	payload := encodeBlob(w, r, b)
+	w.Header().Del("ETag")
+	w.WriteHeader(http.StatusNotFound)
+	if r.Method != http.MethodHead {
+		w.Write(payload)
+	}
 }
 
 func (pc *pageCache) ensureYear(yr int) {

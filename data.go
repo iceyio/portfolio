@@ -48,16 +48,19 @@ type Post struct {
 }
 
 type Site struct {
-	Name       string       `json:"name"`
-	Tagline    string       `json:"tagline"`
-	Bio        string       `json:"bio"`
-	Email      string       `json:"email"`
-	GitHub     string       `json:"github"`
-	Twitter    string       `json:"twitter"`
-	GitHubUser string       `json:"githubUser"`
-	Projects   []Project    `json:"-"`
-	Skills     []SkillGroup `json:"-"`
-	Posts      []Post       `json:"-"`
+	Name        string       `json:"name"`
+	Role        string       `json:"role"`
+	URL         string       `json:"url"`         // canonical origin, no trailing slash
+	Description string       `json:"description"` // meta description, kept under ~155 chars
+	Tagline     string       `json:"tagline"`
+	Bio         string       `json:"bio"`
+	Email       string       `json:"email"`
+	GitHub      string       `json:"github"`
+	Twitter     string       `json:"twitter"`
+	GitHubUser  string       `json:"githubUser"`
+	Projects    []Project    `json:"-"`
+	Skills      []SkillGroup `json:"-"`
+	Posts       []Post       `json:"-"`
 }
 
 var (
@@ -78,6 +81,7 @@ func loadSite(fsys fs.FS) (Site, error) {
 	if err := decodeJSONFile(fsys, "content/site.json", &s); err != nil {
 		return Site{}, err
 	}
+	s.URL = strings.TrimSuffix(s.URL, "/")
 	if err := decodeJSONFile(fsys, "content/projects.json", &s.Projects); err != nil {
 		return Site{}, err
 	}

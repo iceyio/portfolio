@@ -17,12 +17,16 @@ var files embed.FS
 // page is what every full-page template gets: the site content plus per-page fields.
 type page struct {
 	Site
-	Title   string // empty on the home page
-	Post    Post
-	Body    template.HTML // post body rendered from content/posts/*.md
-	Contact ContactForm
-	Lite    bool
-	RigCSS  template.CSS
+	Title    string // empty on the home page
+	Path     string // canonical path, e.g. "/projects"; empty on the 404 page
+	Desc     string // meta and og description
+	LD       any    // schema.org JSON-LD, nil when the page has none
+	NotFound bool
+	Post     Post
+	Body     template.HTML // post body rendered from content/posts/*.md
+	Contact  ContactForm
+	Lite     bool
+	RigCSS   template.CSS
 }
 
 func loadRigCSS(fsys fs.FS) template.CSS {
@@ -42,14 +46,23 @@ func newMux() http.Handler {
 	rigCSS := loadRigCSS(files)
 
 	funcs := template.FuncMap{
-		"year":  func() int { return time.Now().Year() },
-		"asset": store.assetURL,
-		"thumb": store.thumbURL,
+		"year":    func() int { return time.Now().Year() },
+		"asset":   store.assetURL,
+		"thumb":   store.thumbURL,
+		"abs":     absURL,
+		"xhandle": xHandle,
 	}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/*.html"))
 	pages := newPageCache(tmpl, rigCSS)
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", pages.serveNotFound)
+	mux.HandleFunc("GET /favicon.ico", store.serveRootFile("favicon.ico"))
+	mux.HandleFunc("GET /robots.txt", serveBlob(makeBlob(buildRobots(), "text/plain; charset=utf-8", true)))
+	mux.HandleFunc("GET /sitemap.xml", serveBlob(makeBlob(buildSitemap(), "application/xml; charset=utf-8", true)))
+	mux.HandleFunc("GET /feed.xml", serveBlob(makeBlob(buildFeed(), "application/rss+xml; charset=utf-8", true)))
+	mux.HandleFunc("GET /site.webmanifest", serveBlob(makeBlob(buildManifest(store.assetURL), "application/manifest+json", true)))
+	mux.HandleFunc("GET /llms.txt", serveBlob(makeBlob(buildLLMs(), "text/plain; charset=utf-8", true)))
 	mux.HandleFunc("GET /sw.js", store.serveSW)
 	mux.HandleFunc("GET /static/", store.serveStatic)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +79,7 @@ func newMux() http.Handler {
 	})
 	mux.HandleFunc("GET /blog/{slug}", func(w http.ResponseWriter, r *http.Request) {
 		if !pages.serve(w, r, "/blog/"+r.PathValue("slug")) {
-			http.NotFound(w, r)
+			pages.serveNotFound(w, r)
 		}
 	})
 	// htmx loads this fragment when scrolled near, so a slow GitHub never delays the page.
