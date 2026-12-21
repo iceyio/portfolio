@@ -34,12 +34,17 @@ reach it as `portfolio:8080`. No host port is published.
    ```
    restrict,command="/opt/portfolio/deploy.sh" ssh-ed25519 AAAA... portfolio-ci
    ```
-6. **GitHub repo settings:**
+6. **Tailscale (so CI deploys over Tailscale instead of public port 22):**
+   - On the VPS: install Tailscale (`curl -fsSL https://tailscale.com/install.sh | sh`), allow `41641/udp` and `tailscale0` port `22/tcp` in UFW, run `tailscale up --hostname=portfolio-vps`, approve the node, and disable key expiry for `portfolio-vps` in the Tailscale admin console.
+   - In Tailscale **Access Controls**, define `"tagOwners": { "tag:ci": ["autogroup:admin"] }`.
+   - In Tailscale **Settings → Trust credentials → OAuth**, generate a client with **Devices → Auth Keys (Write)** scoped to `tag:ci`.
+7. **GitHub repo settings:**
+   - secret `TS_OAUTH_CLIENT_ID` and secret `TS_OAUTH_SECRET`: from step 6
    - secret `VPS_DEPLOY_KEY`: the private key from step 5
-   - secret `VPS_KNOWN_HOSTS`: output of `ssh-keyscan -t ed25519 <vps-ip>`
+   - secret `VPS_KNOWN_HOSTS`: output of `ssh-keyscan -t ed25519 <vps-tailscale-ip>`
    - environment `production` (Settings, Environments)
-   - variable `VPS_HOST`: `<vps-ip>` (set this last; it turns deploys on)
-7. **Caddy:** back up the Caddyfile, append `deploy/Caddyfile.snippet`, then reload in place.
+   - variable `VPS_HOST`: `<vps-tailscale-ip>` (`tailscale ip -4` on the VPS; set this last; it turns deploys on)
+8. **Caddy:** back up the Caddyfile, append `deploy/Caddyfile.snippet`, then reload in place.
    Reload validates first and keeps the old config if the new one is broken. Never restart the
    Caddy container to apply this: a bad config would then take the main site down.
    ```sh

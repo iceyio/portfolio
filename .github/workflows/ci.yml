@@ -52,6 +52,13 @@ jobs:
     concurrency: deploy
     environment: production
     steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
       - name: Deploy over SSH
         env:
           SSH_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
@@ -62,4 +69,4 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           # The key is locked to deploy/deploy.sh on the server; the argument is the image tag to run.
-          ssh -i ~/.ssh/deploy -o StrictHostKeyChecking=yes "root@$HOST" "$GITHUB_SHA"
+          ssh -i ~/.ssh/deploy -o ConnectTimeout=15 -o StrictHostKeyChecking=yes "root@$HOST" "$GITHUB_SHA"
