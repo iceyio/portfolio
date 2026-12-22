@@ -138,6 +138,8 @@ func TestRoutes(t *testing.T) {
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "← Back", 200},
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "data-back", 200},
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", `class="show-scrollbar"`, 200},
+		{"/blog", "Backend Concepts I Wish I Knew Earlier", 200},
+		{"/blog/backend-concepts-i-wish-i-knew", "What to check first", 200},
 		{"/blog/nope", "", 404},
 		{"/blog/..%2fmain.go", "", 404},
 		{"/commits", "Fix the thing</a>", 200},
