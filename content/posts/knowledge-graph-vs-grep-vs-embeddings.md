@@ -1,7 +1,7 @@
 ---
 title: Knowledge Graph vs Grep vs Embeddings for Code Search
 date: 2026-12-23
-summary: I tested grep, a code knowledge graph and embeddings on the same Go codebase. Each one is good at a different question.
+summary: I tested grep, a code knowledge graph and embeddings on the same Go codebase. Each one is good in its own way.
 image: /static/posts/knowledge-graph-vs-grep-vs-embeddings.webp
 ---
 
@@ -29,11 +29,11 @@ No AI agent was involved. I measured only whether each method found the right fu
 
 I took all 95 functions that have between 4 and 30 callers and used Go's own type checker to get the correct answers. Recall is how many of the real callers were found. Precision is how many of the results were right.
 
-| Method | Recall | Precision |
-|---|---|---|
-| Grep | 100% | 82% |
-| Graph | 53% | 71% |
-| Embeddings | 17% | 17% |
+| Method     | Recall | Precision |
+| ---------- | ------ | --------- |
+| Grep       | 100%   | 82%       |
+| Graph      | 53%    | 71%       |
+| Embeddings | 17%    | 17%       |
 
 This should be the graph's best test, but it missed about half of the callers. Of the 383 links it missed, 319 crossed from one package to another.
 
@@ -55,11 +55,11 @@ If you have an exact error message, search for it. Nothing else comes close.
 
 Finally, I wrote 20 questions in plain English, such as "where do we prevent path traversal when joining a url to a folder", and picked the function that answers each one before running anything.
 
-| Method | Right function in the top 10 |
-|---|---|
-| Embeddings | 13 of 20 |
-| Graph | 5 of 20 |
-| Grep | 4 of 20 |
+| Method     | Right function in the top 10 |
+| ---------- | ---------------------------- |
+| Embeddings | 13 of 20                     |
+| Graph      | 5 of 20                      |
+| Grep       | 4 of 20                      |
 
 For grep, I searched for the words in the question and ranked functions by how many they matched, giving rare words more weight. A person or an AI agent would try better keywords after a bad first result, so grep would do better in real use.
 

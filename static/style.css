@@ -40,7 +40,8 @@ p { margin: 0; }
   background: radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
   animation: fade-in 1.2s ease-out backwards;
 }
-/* Tiny inline copy of the hero. Firefox decodes CSS backgrounds late on every page change, so this shows until the full image is ready. */
+/* Tiny inline copy of the hero (96x55, lossless WebP). Firefox decodes CSS backgrounds late on every page change, so this shows until the full image is ready.
+   Keep it lossless and in the same proportions as the full image, or the swap shows as a warp. */
 .hero-bg img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .hero-bg::after {
   content: ""; position: absolute; inset: 0;
@@ -93,6 +94,12 @@ section > h2 { font-size: 20px; margin-bottom: 14px; }
 .back { margin: 0 0 20px; }
 
 /* Blog post body */
+.post-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 48px 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.post-nav a { min-width: 0; text-decoration: none; }
+.post-nav span { display: block; font-size: 13px; color: var(--muted); }
+.post-nav b { font-weight: 600; font-size: 15px; line-height: 1.4; }
+.post-nav a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.post-nav-next { grid-column: 2; text-align: right; }
 .post-cover { margin: 0 0 24px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
 .post-cover img { display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover; color: transparent; font-size: 0; }
 .post { color: rgba(255, 255, 255, .78); font-size: 16px; line-height: 1.75; }
@@ -113,6 +120,13 @@ section > h2 { font-size: 20px; margin-bottom: 14px; }
 .post code { padding: 1px 5px; border-radius: 4px; background: var(--chip); font-size: .9em; }
 .post pre { overflow-x: auto; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #0f0f0f; }
 .post pre code { padding: 0; background: none; }
+/* Syntax colors for the class names Chroma adds to code blocks. */
+.chroma :is(.k, .kc, .kd, .kn, .kr, .ow) { color: #c4a7ff; }
+.chroma :is(.kt, .nc, .nn) { color: #8fd3ff; }
+.chroma :is(.nf, .fm, .nb, .na) { color: #9ecbff; }
+.chroma :is(.s, .s1, .s2, .sb, .sc, .se) { color: #a5e3a1; }
+.chroma :is(.m, .mi, .mf, .mh, .nd) { color: #ffc48a; }
+.chroma :is(.c, .c1, .cm, .cp) { color: rgba(255, 255, 255, .55); }
 
 .logo {
   flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;

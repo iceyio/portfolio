@@ -364,8 +364,15 @@ func (pc *pageCache) build() map[string]pageVariant {
 	add("/projects", "projects.html", page{Site: site, Title: "Projects"})
 	add("/skills", "skills.html", page{Site: site, Title: "Tech Stack"})
 	add("/blog", "blog.html", page{Site: site, Title: "Blog"})
-	for _, p := range site.Posts {
-		add("/blog/"+p.Slug, "post.html", page{Site: site, Title: p.Title, Post: p, Body: p.Body})
+	for i, p := range site.Posts { // newest first
+		pg := page{Site: site, Title: p.Title, Post: p, Body: p.Body}
+		if i+1 < len(site.Posts) {
+			pg.Prev = &site.Posts[i+1]
+		}
+		if i > 0 {
+			pg.Next = &site.Posts[i-1]
+		}
+		add("/blog/"+p.Slug, "post.html", pg)
 	}
 	add(notFoundRoute, "404.html", page{Site: site, Title: "Page not found", NotFound: true})
 	return m

@@ -1,7 +1,7 @@
 ---
 title: Backend Concepts I Wish I Knew Earlier
 date: 2026-12-23
-summary: Here's six ideas that explain why a backend works fine on your laptop and falls over in production.
+summary: Here are six ideas that explain why a backend works fine on your laptop and falls over in production.
 image: /static/posts/backend-concepts-i-wish-i-knew.webp
 ---
 

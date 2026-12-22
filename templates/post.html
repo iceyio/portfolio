@@ -10,4 +10,10 @@
     </figure>
     {{end}}
     <article class="post enter" style="--i:{{if .Post.Image}}4{{else}}3{{end}}">{{.Body}}</article>
+    {{if or .Prev .Next}}
+    <nav class="post-nav" aria-label="More posts">
+      {{with .Prev}}<a href="/blog/{{.Slug}}" rel="prev"><span>← Previous</span><b>{{.Title}}</b></a>{{end}}
+      {{with .Next}}<a class="post-nav-next" href="/blog/{{.Slug}}" rel="next"><span>Next →</span><b>{{.Title}}</b></a>{{end}}
+    </nav>
+    {{end}}
 {{template "bottom" .}}

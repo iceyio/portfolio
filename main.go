@@ -24,6 +24,8 @@ type page struct {
 	NotFound bool
 	Post     Post
 	Body     template.HTML // post body rendered from content/posts/*.md
+	Prev     *Post         // next older post, nil on the first one
+	Next     *Post         // next newer post, nil on the latest one
 	Contact  ContactForm
 	Lite     bool
 	RigCSS   template.CSS

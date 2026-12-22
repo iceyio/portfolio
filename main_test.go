@@ -140,6 +140,7 @@ func TestRoutes(t *testing.T) {
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", `class="show-scrollbar"`, 200},
 		{"/blog", "Backend Concepts I Wish I Knew Earlier", 200},
 		{"/blog/backend-concepts-i-wish-i-knew", "What to check first", 200},
+		{"/blog/backend-concepts-i-wish-i-knew", `class="chroma"`, 200},
 		{"/blog/nope", "", 404},
 		{"/blog/..%2fmain.go", "", 404},
 		{"/commits", "Fix the thing</a>", 200},
@@ -1392,5 +1393,26 @@ func TestServiceWorkerHashIncludesContent(t *testing.T) {
 	storeB := newStaticStore(staticFS, tmplFS, contentB)
 	if bytes.Equal(storeA.sw.raw, storeB.sw.raw) {
 		t.Fatalf("expected sw.js build hash to change when content changes, both produced %q", string(storeA.sw.raw))
+	}
+}
+
+func TestPostNav(t *testing.T) {
+	old := site
+	defer func() { site = old }()
+	site.Posts = []Post{{Slug: "new", Title: "New"}, {Slug: "mid", Title: "Mid"}, {Slug: "old", Title: "Old"}}
+	same := func(p string) string { return p }
+	tmpl := template.Must(template.New("").Funcs(templateFuncs(same, same)).ParseFS(files, "templates/*.html"))
+	pages := newPageCache(tmpl, "").build()
+	for slug, want := range map[string][2]string{"new": {"mid", ""}, "mid": {"old", "new"}, "old": {"", "mid"}} {
+		html := string(pages["/blog/"+slug].normal.raw)
+		for i, rel := range []string{"prev", "next"} {
+			link := `" rel="` + rel + `"`
+			if want[i] == "" && strings.Contains(html, link) {
+				t.Errorf("%s: unexpected %s link", slug, rel)
+			}
+			if want[i] != "" && !strings.Contains(html, `href="/blog/`+want[i]+link) {
+				t.Errorf("%s: %s should link to %s", slug, rel, want[i])
+			}
+		}
 	}
 }

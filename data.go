@@ -15,7 +15,9 @@ import (
 	"strings"
 	"time"
 
+	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/yuin/goldmark"
+	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/extension"
 )
 
@@ -68,8 +70,12 @@ type Site struct {
 }
 
 var (
-	markdownRenderer = goldmark.New(goldmark.WithExtensions(extension.GFM))
-	site             = mustLoadSite(files)
+	markdownRenderer = goldmark.New(goldmark.WithExtensions(
+		extension.GFM,
+		// Class names only; the colors are in style.css (.chroma).
+		highlighting.NewHighlighting(highlighting.WithFormatOptions(chromahtml.WithClasses(true))),
+	))
+	site = mustLoadSite(files)
 )
 
 func mustLoadSite(fsys fs.FS) Site {
