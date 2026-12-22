@@ -30,6 +30,12 @@
   const pageKey = path === "/projects" ? "projects" : path === "/skills" ? "skills" : path === "/blog" ? "blog" : "home";
   const pageCopy = PAGES[pageKey];
   const HURT = ["Ow!! Hey!", "Watch the glasses! > <", "Bonk! That hurt!", "Ouch, easy there!", "Oof! > <"];
+  const HIT_COUNT = [
+    (n) => `Hits from everyone: ${n}!`,
+    (n) => `Global bonk counter: ${n} > <`,
+    (n) => `Total bonks so far: ${n}. I'm counting!`,
+  ];
+  const HIT_COUNT_CHANCE = 0.4;
   const GRAB = ["Whoa!! Put me down!", "Hey, watch the glasses!", "I'm not a plushie!!", "Waaah, too high!"];
   const DROP = ["Oof, soft landing!", "Ooh, nice view here~", "New spot, I like it!", "Safe and sound!"];
   const FLING = ["Waaaaah!! See ya—", "Okay okay, I'll leave!!", "Wheeeeee—!", "Team Rocket blasting off—"];
@@ -63,6 +69,21 @@
     try { sessionStorage.removeItem(POS_KEY); } catch {}
   };
 
+  // Total from all visitors; 0 until the server answers, and the mascot stays quiet about it until then.
+  let hits = 0;
+  const syncHits = async (method) => {
+    try {
+      // keepalive: the browser still delivers the hit if the visitor leaves right after it.
+      const res = await fetch("/hits", { method, keepalive: true });
+      // max: answers can arrive out of order.
+      if (res.ok) hits = Math.max(hits, Number(await res.text()) || 0);
+    } catch {}
+  };
+  const addHit = () => {
+    if (hits) hits++;
+    syncHits("POST");
+  };
+
   function createBubble(el, canSpeak) {
     const bubble = el.querySelector(".m-bubble");
     const bubbleText = el.querySelector(".m-bubble-text");
@@ -76,6 +97,10 @@
       lastPick[key] = idx;
       return list[idx];
     };
+
+    // A random line from the list, or sometimes the hit count once there is one.
+    const pickOrCount = (list, key) =>
+      hits && Math.random() < HIT_COUNT_CHANCE ? pick(HIT_COUNT, "count")(hits.toLocaleString("en-US")) : pick(list, key);
 
     const say = (text, { ms = 3000, prio = 0, hurt = false } = {}) => {
       if (!canSpeak() || !bubble || !bubbleText || prio < curPrio) return;
@@ -98,6 +123,7 @@
 
     return {
       pick,
+      pickOrCount,
       say,
       setLeft: (left) => { if (bubble) bubble.classList.toggle("is-left", left); },
       setBelow: (below) => { if (bubble) bubble.classList.toggle("is-below", below); },
@@ -612,7 +638,7 @@
           const now = performance.now();
           if (now - lastHoverBubble > 3500) {
             lastHoverBubble = now;
-            bubble.say(bubble.pick(pageCopy.hover, "h"), { ms: 2800, prio: 1 });
+            bubble.say(bubble.pickOrCount(pageCopy.hover, "h"), { ms: 2800, prio: 1 });
           }
         }
       }
@@ -701,6 +727,7 @@
     const atlasLoader = createAtlasLoader(el, () => {
       if (ready || state === "dismissed") return;
       ready = true;
+      syncHits("GET");
       layout.measureBase();
       el.classList.remove("is-loading");
       if (!reduce) el.classList.add("m-idle");
@@ -780,8 +807,9 @@
       },
       onTap() {
         if (state !== "idle") return;
+        addHit();
         expr.onTap();
-        bubble.say(bubble.pick(HURT, "c"), { ms: 2000, prio: 2, hurt: true });
+        bubble.say(bubble.pickOrCount(HURT, "c"), { ms: 2000, prio: 2, hurt: true });
         if (!reduce) {
           el.classList.remove("m-bounce", "m-land");
           void rig.getBoundingClientRect();

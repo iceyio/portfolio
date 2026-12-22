@@ -17,6 +17,7 @@ run() {
 	docker run -d --name portfolio --restart unless-stopped \
 		--network "$network" \
 		--env-file "$env_file" \
+		-v portfolio_data:/data -e HITS_FILE=/data/hits \
 		--read-only --cap-drop ALL --security-opt no-new-privileges \
 		--memory 256m --cpus 1 --pids-limit 256 \
 		--log-opt max-size=10m --log-opt max-file=3 \
@@ -29,6 +30,7 @@ docker network inspect "$network" >/dev/null || { echo "deploy: create the $netw
 
 docker pull -q "$image"
 prev=$(docker inspect -f '{{.Config.Image}}' portfolio 2>/dev/null || true)
+docker stop -t 8 portfolio >/dev/null 2>&1 || true # lets the app save the mascot hit count
 docker rm -f portfolio >/dev/null 2>&1 || true
 
 rollback() {

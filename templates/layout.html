@@ -130,10 +130,9 @@
 {{end}}
 
 {{define "post-row"}}
-<a class="post-row{{if .Image}} post-row--img{{end}}" href="/blog/{{.Slug}}">
+<a class="post-row" href="/blog/{{.Slug}}">
   {{if .Image}}<img class="post-thumb" src="{{thumb .Image}}"{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="" loading="lazy" decoding="async">{{end}}
-  <span class="post-row-text"><b>{{.Title}}</b>{{if .Summary}}<span>{{.Summary}}</span>{{end}}</span>
-  <time>{{.Date}}</time>
+  <span class="post-row-text"><b>{{.Title}}</b>{{if .Summary}}<span>{{.Summary}}</span>{{end}}<time>{{.Date}}</time></span>
 </a>
 {{end}}
 

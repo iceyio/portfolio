@@ -6,6 +6,8 @@ image, pushes `ghcr.io/iceyio/portfolio:<sha>` and `:latest`, then SSHes to the 
 
 The container runs on its own Docker network, `portfolio_net`, shared only with the existing Caddy, which
 reaches it as `portfolio:8080`. It cannot reach any other container. No host port is published.
+The mascot hit count is the only stored data. It lives in the `portfolio_data` volume, which `deploy.sh`
+creates on first use; do not remove it.
 CI does not update `/opt/portfolio/deploy.sh`: after changing `deploy/deploy.sh`, copy it to the VPS again.
 
 ## One-time setup

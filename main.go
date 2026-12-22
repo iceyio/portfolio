@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"embed"
+	"errors"
 	"html/template"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -130,6 +134,13 @@ func newMux() http.Handler {
 		renderCompressed(w, r, tmpl, "contact-form", ContactForm{}, "no-store")
 	})
 	mux.HandleFunc("POST /contact", handleContact(tmpl, rigCSS))
+	mux.HandleFunc("GET /hits", func(w http.ResponseWriter, r *http.Request) {
+		writeHits(w, mascotHits.count())
+	})
+	// Same-origin only, so another site cannot use its visitors to inflate the count.
+	mux.Handle("POST /hits", http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeHits(w, mascotHits.add(clientIP(r), time.Now()))
+	})))
 	return mux
 }
 
@@ -158,6 +169,13 @@ func main() {
 	if (strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")) == "") != (strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")) == "") {
 		log.Print("warning: only one of TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY is set; Turnstile stays off until both are")
 	}
+	if file := strings.TrimSpace(os.Getenv("HITS_FILE")); file == "" {
+		log.Print("warning: HITS_FILE is not set; the mascot hit count resets on restart")
+	} else if err := mascotHits.load(file); err != nil {
+		log.Print("warning: mascot hit count will not be saved: ", err)
+	} else {
+		go mascotHits.saveLoop()
+	}
 	warmGitHubCaches(site.GitHubUser)
 	srv := &http.Server{
 		Addr:              addr,
@@ -168,5 +186,20 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 	log.Printf("listening on %s", addr)
-	log.Fatal(srv.ListenAndServe())
+	go func() {
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+
+	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	<-stop.Done()
+	// Finish open requests, then save the last hits. Must fit in deploy.sh's docker stop timeout.
+	ctx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelShutdown()
+	srv.Shutdown(ctx)
+	if err := mascotHits.save(); err != nil {
+		log.Print("save mascot hits: ", err)
+	}
 }

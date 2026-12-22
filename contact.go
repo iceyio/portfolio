@@ -111,14 +111,18 @@ func recentHits(times []time.Time, cutoff time.Time) []time.Time {
 	return kept
 }
 
-func allowContact(ip string) bool {
-	key := ip
-	// One IPv6 user owns a whole /64, so count the prefix, not the address.
+// ipKey is what rate limits count by. One IPv6 user owns a whole /64, so it is the prefix, not the address.
+func ipKey(ip string) string {
 	if a, err := netip.ParseAddr(ip); err == nil && a.Is6() && !a.Is4In6() {
 		if p, err := a.Prefix(64); err == nil {
-			key = p.String()
+			return p.String()
 		}
 	}
+	return ip
+}
+
+func allowContact(ip string) bool {
+	key := ipKey(ip)
 	now := time.Now()
 	cutoff := now.Add(-contactIPWindow)
 	contactLimit.Lock()
