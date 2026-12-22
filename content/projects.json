@@ -146,15 +146,9 @@
     "url": "https://github.com/iceyio/docker-minecraft-geyser-server"
   },
   {
-    "title": "Hypr Rotate Monitor",
-    "dates": "Jan 2026",
-    "summary": "Hyprland bash script to quickly toggle monitor orientation.",
-    "url": "https://github.com/iceyio/hypr-rotate-monitor"
-  },
-  {
     "title": "Keystone",
     "dates": "Sep 2025",
-    "summary": "Automated update and maintenance script for Arch-based Linux distros.",
+    "summary": "Update and maintenance CLI for Arch-based Linux distros.",
     "url": "https://github.com/iceyio/keystone"
   },
   {
@@ -168,17 +162,5 @@
     "dates": "Nov 2024",
     "summary": "Extracts and summarizes PDF and PowerPoint slides using LangChain and Gemini.",
     "url": "https://github.com/iceyio/Reviewer"
-  },
-  {
-    "title": "ADB TCP/IP Auto Connect",
-    "dates": "May 2024",
-    "summary": "Automates setting up and connecting Android ADB over TCP/IP.",
-    "url": "https://github.com/iceyio/adb-tcp-ip-connection-auto"
-  },
-  {
-    "title": "Image Document Title Extract",
-    "dates": "Apr 2024",
-    "summary": "Extracts document titles from images for categorization and indexing.",
-    "url": "https://github.com/iceyio/Image-Document-Title-Extract"
   }
 ]

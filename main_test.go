@@ -92,10 +92,10 @@ func TestRoutes(t *testing.T) {
 		{"/", "https://github.com/iceyio", 200},
 		{"/", "https://x.com/icey_io", 200},
 		{"/", `id="skills"`, 200},
-		{"/", "All skills →", 200},
+		{"/", "Full tech stack →", 200},
 		{"/", `href="/skills">+ more</a>`, 200},
 		{"/", `class="tags skills-summary"`, 200},
-		{"/", `data-tip="Skills"`, 200},
+		{"/", `data-tip="Tech Stack"`, 200},
 		{"/", `hx-get="/commits"`, 200},
 		{"/", `hx-get="/contributions"`, 200},
 		{"/", `hx-trigger="load, retry"`, 200},
@@ -107,7 +107,9 @@ func TestRoutes(t *testing.T) {
 		{"/skills", "Languages", 200},
 		{"/skills", "Frontend", 200},
 		{"/skills", "Mobile", 200},
-		{"/skills", "Backend &amp; Databases", 200},
+		{"/skills", "<h2>Backend</h2>", 200},
+		{"/skills", "Databases &amp; Messaging", 200},
+		{"/skills", "<h2>Testing</h2>", 200},
 		{"/skills", "AI &amp; Machine Learning", 200},
 		{"/skills", "DevOps, Cloud &amp; Systems", 200},
 		{"/skills", "Security &amp; Identity", 200},
@@ -117,6 +119,8 @@ func TestRoutes(t *testing.T) {
 		{"/skills", "Scikit-learn", 200},
 		{"/skills", "Nix / NixOS", 200},
 		{"/skills", "Spring Security", 200},
+		{"/skills", "Hibernate / JPA", 200},
+		{"/skills", `aria-label="Tech Stack" data-tip="Tech Stack" aria-current="page"`, 200},
 		{"/skills", "Neovim", 200},
 		{"/skills", "CMake", 200},
 		{"/skills", "Postman", 200},
@@ -127,7 +131,7 @@ func TestRoutes(t *testing.T) {
 		{"/projects", "https://marketplace.visualstudio.com/items?itemName=Isaiahdev.templeos-theme", 200},
 		{"/projects", "SummarizeAI", 200},
 		{"/projects", "IRC over SSH", 200},
-		{"/projects", "Image Document Title Extract", 200},
+		{"/projects", "Keystone", 200},
 		{"/projects", `class="card card--text card--link"`, 200},
 		{"/projects", `<article class="card">`, 200},
 		{"/blog", "Hello World", 200},
@@ -1155,7 +1159,7 @@ func TestSEOFilesAndHead(t *testing.T) {
 
 	_, home, _ := get("/")
 	for _, want := range []string{
-		"<title>Immanuel Isaiah - Full-Stack &amp; AI Engineer</title>",
+		"<title>Immanuel Isaiah Peligrino - Full-Stack &amp; AI Engineer</title>",
 		`<link rel="canonical" href="` + site.URL + `/">`,
 		`<meta property="og:image" content="` + site.URL + `/static/og.jpg?v=`,
 		`<meta name="twitter:creator" content="@icey_io">`,
@@ -1168,7 +1172,7 @@ func TestSEOFilesAndHead(t *testing.T) {
 		}
 	}
 	_, projects, _ := get("/projects")
-	if !strings.Contains(projects, "<title>Projects - Immanuel Isaiah</title>") {
+	if !strings.Contains(projects, "<title>Projects - Immanuel Isaiah Peligrino</title>") {
 		t.Error("projects title should use the - separator")
 	}
 

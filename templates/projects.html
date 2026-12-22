@@ -6,7 +6,7 @@
       <div class="cards">{{range $i, $p := .Projects}}{{if $p.Image}}{{template "card" (card $p $.Lite (lt $i 6))}}{{end}}{{end}}</div>
     </section>
     <section class="enter" style="--i:2">
-      <h2>CLI, scripts &amp; systems</h2>
+      <h2>CLI &amp; systems</h2>
       <div class="cards">{{range .Projects}}{{if not .Image}}{{template "card" (card . true)}}{{end}}{{end}}</div>
     </section>
 {{template "bottom" .}}

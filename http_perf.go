@@ -362,7 +362,7 @@ func (pc *pageCache) build() map[string]pageVariant {
 	}
 	add("/", "index.html", page{Site: site})
 	add("/projects", "projects.html", page{Site: site, Title: "Projects"})
-	add("/skills", "skills.html", page{Site: site, Title: "Skills"})
+	add("/skills", "skills.html", page{Site: site, Title: "Tech Stack"})
 	add("/blog", "blog.html", page{Site: site, Title: "Blog"})
 	for _, p := range site.Posts {
 		add("/blog/"+p.Slug, "post.html", page{Site: site, Title: p.Title, Post: p, Body: p.Body})

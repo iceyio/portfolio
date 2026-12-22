@@ -59,6 +59,7 @@ type Site struct {
 	Bio         string       `json:"bio"`
 	Email       string       `json:"email"`
 	GitHub      string       `json:"github"`
+	LinkedIn    string       `json:"linkedin"`
 	Twitter     string       `json:"twitter"`
 	GitHubUser  string       `json:"githubUser"`
 	Projects    []Project    `json:"-"`

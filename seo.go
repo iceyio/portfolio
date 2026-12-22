@@ -36,7 +36,7 @@ func xHandle() string {
 
 func sameAs() []string {
 	var out []string
-	for _, u := range []string{site.GitHub, site.Twitter} {
+	for _, u := range []string{site.GitHub, site.LinkedIn, site.Twitter} {
 		if u != "" {
 			out = append(out, u)
 		}
@@ -247,6 +247,9 @@ func buildLLMs() []byte {
 	if site.GitHub != "" {
 		fmt.Fprintf(&b, "- [GitHub](%s): code and recent commits\n", site.GitHub)
 	}
+	if site.LinkedIn != "" {
+		fmt.Fprintf(&b, "- [LinkedIn](%s)\n", site.LinkedIn)
+	}
 	if site.Twitter != "" {
 		fmt.Fprintf(&b, "- [X / Twitter](%s)\n", site.Twitter)
 	}
@@ -254,7 +257,7 @@ func buildLLMs() []byte {
 		fmt.Fprintf(&b, "- Email: [%s](mailto:%s)\n", site.Email, site.Email)
 	}
 	fmt.Fprintf(&b, "- [Projects](%s/projects): %s\n", site.URL, pageDesc("/projects"))
-	fmt.Fprintf(&b, "- [Skills](%s/skills): %s\n", site.URL, pageDesc("/skills"))
+	fmt.Fprintf(&b, "- [Tech Stack](%s/skills): %s\n", site.URL, pageDesc("/skills"))
 	fmt.Fprintf(&b, "- [Blog](%s/blog) ([RSS](%s/feed.xml))\n", site.URL, site.URL)
 
 	b.WriteString("\n## Projects\n\n")
@@ -270,7 +273,7 @@ func buildLLMs() []byte {
 		fmt.Fprintf(&b, ": %s\n", p.Summary)
 	}
 
-	b.WriteString("\n## Skills\n\n")
+	b.WriteString("\n## Tech Stack\n\n")
 	for _, g := range site.Skills {
 		fmt.Fprintf(&b, "- %s: %s\n", g.Category, strings.Join(g.Items, ", "))
 	}

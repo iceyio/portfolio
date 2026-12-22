@@ -10,7 +10,7 @@
       "Go",
       "Rust",
       "C++",
-      "C",
+      "C#",
       "Kotlin",
       "Dart",
       "PHP",
@@ -31,51 +31,60 @@
       "TanStack Router",
       "React Router",
       "HTML / CSS",
-      "Vitest",
-      "Testing Library",
       "ESLint"
     ]
   },
   {
     "category": "Mobile",
-    "featured": ["Flutter", "Kotlin"],
-    "items": ["Flutter", "Dart", "Kotlin", "Android", "Firebase", "SQLite"]
+    "featured": ["Flutter", "Jetpack Compose"],
+    "items": ["Flutter", "Jetpack Compose", "Android"]
   },
   {
-    "category": "Backend & Databases",
-    "featured": [
-      "Node.js",
-      "Express",
-      "Spring Boot",
-      "PostgreSQL",
-      "Redis",
-      "gRPC"
-    ],
+    "category": "Backend",
+    "featured": ["Node.js", "Express", "Spring Boot", "gRPC"],
     "items": [
       "Node.js",
       "Express",
       "Spring Boot",
+      "Spring Data JPA",
+      "Hibernate / JPA",
       "Prisma",
-      "PostgreSQL",
-      "pgvector",
-      "MySQL",
-      "MongoDB",
-      "Redis",
-      "SQLite",
-      "Firebase",
-      "BullMQ",
-      "Socket.IO",
       "Flyway",
       "REST APIs",
       "GraphQL",
       "gRPC",
-      "OAuth",
-      "JWT",
+      "Socket.IO",
       "Zod",
-      "Stripe",
+      "Stripe"
+    ]
+  },
+  {
+    "category": "Databases & Messaging",
+    "featured": ["PostgreSQL", "Redis"],
+    "items": [
+      "PostgreSQL",
+      "pgvector",
+      "MySQL",
+      "MongoDB",
+      "SQLite",
+      "Redis",
+      "Elasticsearch",
+      "Firebase",
+      "Kafka",
+      "RabbitMQ",
+      "BullMQ"
+    ]
+  },
+  {
+    "category": "Testing",
+    "featured": [],
+    "items": [
       "JUnit",
+      "Mockito",
       "Testcontainers",
-      "Pytest"
+      "Pytest",
+      "Vitest",
+      "Testing Library"
     ]
   },
   {
@@ -153,7 +162,6 @@
       "JetBrains",
       "IntelliJ",
       "PyCharm",
-      "Linux",
       "Maven",
       "Gradle",
       "Cargo",
