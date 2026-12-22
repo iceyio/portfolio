@@ -303,7 +303,7 @@ func handleContact(tmpl *template.Template, rigCSS template.CSS) http.HandlerFun
 		}
 
 		if !allowContact(clientIP(r)) {
-			form.Error = "Too many messages sent recently. Please try again in a few minutes."
+			form.Error = "Too many messages sent recently. Please try again later, or email me directly."
 			renderContact(w, r, tmpl, rigCSS, form)
 			return
 		}

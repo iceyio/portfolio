@@ -62,15 +62,6 @@ CROUCH = 46  # how far the upper body/neck drops in the knee-bend frame
 # For mascot.js, in stage fractions: hitbox rectangles (head, body) as x0 y0 x1 y1, and the point between the eyes.
 HIT = [(230, 160, 1460, 1290), (570, 1240, 1120, 2228)]
 
-LEGACY_FILES = (
-    "arm.webp", "body.webp", "lids-l.webp", "lids-r.webp",
-    "body-stand.webp", "body-crouch.webp", "head.webp", "glasses.webp",
-    "white-l.webp", "white-r.webp", "iris-l.webp", "iris-r.webp",
-    "lash-l.webp", "lash-r.webp", "mask-l.webp", "mask-r.webp",
-    "brow-l.webp", "brow-r.webp",
-    "lids-l-half.webp", "lids-r-half.webp", "lids-l-closed.webp", "lids-r-closed.webp",
-)
-
 
 def magick(*args):
     subprocess.run(["magick", *map(str, args)], check=True)
@@ -284,10 +275,6 @@ def pack_atlas(sprites, tmp):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for old in LEGACY_FILES:
-        p = os.path.join(OUT, old)
-        if os.path.exists(p):
-            os.remove(p)
 
     sx, sy, sw, sh = STAGE
     hit = ", ".join(" ".join(f"{v:.3f}" for v in ((a - sx) / sw, (b - sy) / sh, (c - sx) / sw, (d - sy) / sh))

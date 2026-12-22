@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io/fs"
 	"sort"
 	"strings"
@@ -118,6 +121,11 @@ func loadSite(fsys fs.FS) (Site, error) {
 		s.Projects[i].ImgW, s.Projects[i].ImgH = staticImageDimensions(fsys, s.Projects[i].Image)
 	}
 	for i := range s.Posts {
+		if img := s.Posts[i].Image; strings.HasPrefix(img, "/static/") {
+			if _, err := fs.Stat(fsys, strings.TrimPrefix(img, "/")); err != nil {
+				return Site{}, fmt.Errorf("post %s: image: %w", s.Posts[i].Slug, err)
+			}
+		}
 		s.Posts[i].ImgW, s.Posts[i].ImgH = staticImageDimensions(fsys, s.Posts[i].Image)
 	}
 	return s, nil
@@ -130,6 +138,9 @@ func staticImageDimensions(fsys fs.FS, imgPath string) (int, int) {
 	raw, err := fs.ReadFile(fsys, strings.TrimPrefix(imgPath, "/"))
 	if err != nil {
 		return 0, 0
+	}
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(raw)); err == nil {
+		return cfg.Width, cfg.Height
 	}
 	return webpDimensions(raw)
 }
@@ -232,6 +243,8 @@ func parsePost(slug string, raw []byte) (Post, error) {
 			p.Date = p.sortTime.Format("Jan 2, 2006")
 		case parsePostDate("Jan 2006", p.Date, &p.sortTime):
 		case parsePostDate("2006", p.Date, &p.sortTime):
+		default:
+			return Post{}, fmt.Errorf("post %s: unknown date %q, use 2026-12-21, Dec 2026 or 2026", slug, p.Date)
 		}
 	}
 

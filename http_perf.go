@@ -11,6 +11,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/url"
 	"path"
 	"regexp"
 	"sort"
@@ -372,12 +373,19 @@ func (pc *pageCache) build() map[string]pageVariant {
 
 const notFoundRoute = "404" // not a path, so no request can reach it through serve
 
-// serveNotFound sends the pre-rendered 404 page with a 404 status.
+// serveNotFound redirects a known page with a stray trailing slash, else sends the pre-rendered 404 page.
 func (pc *pageCache) serveNotFound(w http.ResponseWriter, r *http.Request) {
 	pc.ensureYear(time.Now().Year())
 	pc.mu.RLock()
 	v := pc.pages[notFoundRoute]
+	trimmed := strings.TrimSuffix(r.URL.Path, "/")
+	_, known := pc.pages[trimmed]
 	pc.mu.RUnlock()
+	if known {
+		u := url.URL{Path: trimmed, RawQuery: r.URL.RawQuery}
+		http.Redirect(w, r, u.String(), http.StatusMovedPermanently)
+		return
+	}
 	b := v.normal
 	if isSaveData(r) {
 		b = v.lite

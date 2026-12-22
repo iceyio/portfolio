@@ -4,8 +4,9 @@ CI (`.github/workflows/ci.yml`) runs tests on every push and PR. On push to `mai
 image, pushes `ghcr.io/iceyio/portfolio:<sha>` and `:latest`, then SSHes to the VPS and runs
 `deploy.sh <sha>`. The deploy job is skipped until the `VPS_HOST` repo variable exists.
 
-The container joins the existing Docker network named in `deploy.sh` (`NETWORK`) so the existing Caddy can
-reach it as `portfolio:8080`. No host port is published.
+The container runs on its own Docker network, `portfolio_net`, shared only with the existing Caddy, which
+reaches it as `portfolio:8080`. It cannot reach any other container. No host port is published.
+CI does not update `/opt/portfolio/deploy.sh`: after changing `deploy/deploy.sh`, copy it to the VPS again.
 
 ## One-time setup
 
@@ -28,6 +29,14 @@ reach it as `portfolio:8080`. No host port is published.
    ENV
    chmod 600 /opt/portfolio/.env
    ```
+   Create the network and attach the running Caddy (no restart needed):
+   ```sh
+   docker network create portfolio_net
+   docker network connect portfolio_net <caddy-container>
+   ```
+   Also add `portfolio_net` to Caddy's compose file, as an `external: true` network and in the Caddy
+   service's `networks` (keep its current ones). Otherwise the link is lost when Caddy is recreated.
+   Moving an existing install: do both steps before copying the new `deploy.sh` and deploying.
 5. **Deploy key:** generate a key used only by CI (`ssh-keygen -t ed25519 -f portfolio_deploy -N ''`)
    and add this line to `/root/.ssh/authorized_keys` on the VPS. `restrict` plus `command=` means
    the key can only run `deploy.sh`, nothing else:
@@ -58,5 +67,5 @@ reach it as `portfolio:8080`. No host port is published.
 ## Rollback
 
 Re-run an older commit's `deploy` job from the Actions tab, or on the VPS:
-`/opt/portfolio/deploy.sh <older sha>`. If a new container dies within 3 seconds, `deploy.sh`
-puts the previous one back automatically.
+`/opt/portfolio/deploy.sh <older sha>`. If a new container crashes or does not answer over HTTP,
+`deploy.sh` puts the previous one back automatically.

@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+# One run at a time per branch, so a slow older build cannot deploy over a newer one.
+concurrency: ci-${{ github.ref }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,7 +20,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test -race ./...
 
   image:
     needs: test
@@ -49,7 +52,6 @@ jobs:
     # Skipped until the VPS_HOST repo variable is set, so pushes stay green before the server is ready.
     if: vars.VPS_HOST != ''
     runs-on: ubuntu-latest
-    concurrency: deploy
     environment: production
     steps:
       - name: Connect to Tailscale

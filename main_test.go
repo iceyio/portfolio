@@ -49,7 +49,7 @@ func TestRoutes(t *testing.T) {
 	// Fake GitHub search API for /commits and web page for /contributions.
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/search/commits" && r.URL.Query().Get("q") == "author:someone":
+		case r.URL.Path == "/search/commits" && r.URL.Query().Get("q") == "author:someone is:public":
 			io.WriteString(w, `{"items":[{"html_url":"https://github.com/someone/repo/commit/abc",
 				"commit":{"message":"Fix the thing\n\nlong body","author":{"date":"2026-12-01T10:00:00Z"}},
 				"repository":{"full_name":"someone/repo"}}]}`)
@@ -145,12 +145,8 @@ func TestRoutes(t *testing.T) {
 		{"/static/site.js", "scrollTo", 200},
 		{"/static/hero-hd.avif", "ftyp", 200},
 		{"/static/hero-hd.webp", "WEBP", 200},
-		{"/static/hero-blur-hd.avif", "ftyp", 200},
-		{"/static/hero-blur-hd.webp", "WEBP", 200},
-		{"/static/hero-blur.avif", "ftyp", 200},
 		{"/static/hero-sm.avif", "ftyp", 200},
 		{"/static/hero.avif", "ftyp", 200},
-		{"/static/hero-blur.webp", "WEBP", 200},
 		{"/static/hero-sm.webp", "WEBP", 200},
 		{"/static/hero.webp", "WEBP", 200},
 		{"/static/fonts/dm-sans-latin.woff2", "wOF2", 200},
@@ -636,6 +632,7 @@ image: /static/posts/cover.webp
 
 ![Diagram](/static/posts/diagram.png)
 `)},
+		"static/posts/cover.webp": {Data: []byte("x")},
 	}
 
 	s, err := loadSite(fsys)
@@ -659,15 +656,8 @@ image: /static/posts/cover.webp
 		t.Errorf("unexpected rendered markdown: %q", rendered)
 	}
 
-	tmpl := template.Must(template.New("").Funcs(template.FuncMap{
-		"year":      func() int { return 2026 },
-		"asset":     func(p string) string { return p },
-		"thumb":     func(p string) string { return p },
-		"abs":       absURL,
-		"xhandle":   xHandle,
-		"turnstile": turnstileSiteKey,
-		"card":      func(p Project, lite bool, eager ...bool) projectCard { return projectCard{Project: p, Lite: lite, Eager: len(eager) > 0 && eager[0]} },
-	}).ParseFS(files, "templates/*.html"))
+	same := func(p string) string { return p }
+	tmpl := template.Must(template.New("").Funcs(templateFuncs(same, same)).ParseFS(files, "templates/*.html"))
 	var blogBuf, postBuf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&blogBuf, "blog.html", page{Site: s, Title: "Blog"}); err != nil {
 		t.Fatal(err)
@@ -691,6 +681,16 @@ image: /static/posts/cover.webp
 	}
 	if _, err := loadSite(badFS); err == nil {
 		t.Errorf("expected error for post missing title")
+	}
+	for _, fm := range []string{"date: December 30, 2026", "image: /static/nope.webp"} {
+		badFS["content/posts/broken.md"] = &fstest.MapFile{Data: []byte("---\ntitle: T\n" + fm + "\n---\nhi\n")}
+		if _, err := loadSite(badFS); err == nil {
+			t.Errorf("expected error for post with %q", fm)
+		}
+	}
+
+	if w, h := staticImageDimensions(files, "/static/icon-192.png"); w != 192 || h != 192 {
+		t.Errorf("PNG dimensions = %dx%d, want 192x192", w, h)
 	}
 }
 
@@ -1124,7 +1124,7 @@ func TestSEOFilesAndHead(t *testing.T) {
 	if err := xml.Unmarshal([]byte(feed), &rss); err != nil || code != 200 || len(rss.Channel.Items) != len(site.Posts) {
 		t.Fatalf("feed: %d %v %q", code, err, feed)
 	}
-	if rss.Channel.Items[0].Link != site.URL+"/blog/hello-world" || rss.Channel.Items[0].PubDate == "" {
+	if rss.Channel.Items[0].Link != site.URL+"/blog/"+site.Posts[0].Slug || rss.Channel.Items[0].PubDate == "" {
 		t.Errorf("feed item: %+v", rss.Channel.Items[0])
 	}
 
@@ -1197,6 +1197,15 @@ func TestSEOFilesAndHead(t *testing.T) {
 		if hdr.Get("Content-Type") != "text/html; charset=utf-8" {
 			t.Errorf("%s: content type %q", path, hdr.Get("Content-Type"))
 		}
+	}
+	noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	slash, err := noRedir.Get(srv.URL + "/projects/?a=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slash.Body.Close()
+	if loc := slash.Header.Get("Location"); slash.StatusCode != http.StatusMovedPermanently || loc != "/projects?a=1" {
+		t.Errorf("/projects/?a=1: got %d %q, want 301 /projects?a=1", slash.StatusCode, loc)
 	}
 	req, _ := http.NewRequest("GET", srv.URL+"/nope", nil)
 	req.Header.Set("Save-Data", "on")

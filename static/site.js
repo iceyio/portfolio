@@ -95,10 +95,6 @@ document.addEventListener("submit", (e) => {
     e.stopImmediatePropagation();
   }
 }, true);
-document.addEventListener("htmx:beforeRequest", (e) => {
-  const form = e.target;
-  if (form && form.id === "contact-form" && !validateContact(form)) e.preventDefault();
-});
 document.addEventListener("input", (e) => {
   const field = e.target.closest && e.target.closest(".field.has-hint");
   if (field) field.classList.remove("has-hint");

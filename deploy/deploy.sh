@@ -11,16 +11,21 @@ fi
 
 image="ghcr.io/iceyio/portfolio:$tag"
 env_file=/opt/portfolio/.env
+network=portfolio_net # shared only with Caddy; see deploy/README.md
 
 run() {
 	docker run -d --name portfolio --restart unless-stopped \
-		--network backend_default \
+		--network "$network" \
 		--env-file "$env_file" \
 		--read-only --cap-drop ALL --security-opt no-new-privileges \
-		--memory 256m --pids-limit 256 \
+		--memory 256m --cpus 1 --pids-limit 256 \
 		--log-opt max-size=10m --log-opt max-file=3 \
 		"$1" >/dev/null
 }
+
+# Check what we need before touching the running container.
+command -v curl >/dev/null || { echo "deploy: curl is not installed" >&2; exit 1; }
+docker network inspect "$network" >/dev/null || { echo "deploy: create the $network network first (deploy/README.md)" >&2; exit 1; }
 
 docker pull -q "$image"
 prev=$(docker inspect -f '{{.Config.Image}}' portfolio 2>/dev/null || true)
@@ -43,7 +48,23 @@ if ! run "$image"; then
 	rollback
 fi
 
+# True once the app answers over HTTP; gives up after about 10 tries.
+answers() {
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' portfolio 2>/dev/null || true)
+		if [ -n "$ip" ] && curl -fsS -m 2 -o /dev/null "http://$ip:8080/robots.txt" 2>/dev/null; then
+			return 0
+		fi
+		sleep 1
+	done
+	return 1
+}
+
 sleep 3
+if ! answers; then
+	echo "deploy: $image does not answer on port 8080, logs:" >&2
+	rollback
+fi
 state=$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' portfolio 2>/dev/null || true)
 if [ "$state" != "true 0" ]; then
 	echo "deploy: $image did not stay up (state: ${state:-unknown}), logs:" >&2

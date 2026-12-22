@@ -23,42 +23,30 @@ def avifenc(*args):
 def main():
     hero_master = os.path.join(ART, "hero.png")
     hero_hd = os.path.join(STATIC, "hero-hd.webp")
-    hero_blur_hd = os.path.join(STATIC, "hero-blur-hd.webp")
     hero_hd_avif = os.path.join(STATIC, "hero-hd.avif")
-    hero_blur_hd_avif = os.path.join(STATIC, "hero-blur-hd.avif")
 
     hero = os.path.join(STATIC, "hero.webp")
     hero_sm = os.path.join(STATIC, "hero-sm.webp")
-    hero_blur = os.path.join(STATIC, "hero-blur.webp")
     hero_avif = os.path.join(STATIC, "hero.avif")
     hero_sm_avif = os.path.join(STATIC, "hero-sm.avif")
-    hero_blur_avif = os.path.join(STATIC, "hero-blur.avif")
 
     with tempfile.TemporaryDirectory() as tmp:
         hd_16 = os.path.join(tmp, "hero-hd-16.png")
-        blur_hd_16 = os.path.join(tmp, "hero-blur-hd-16.png")
-        blur_16 = os.path.join(tmp, "hero-blur-16.png")
         sm_16 = os.path.join(tmp, "hero-sm-16.png")
 
         # HD tier (2560x1467 enhanced 16-bit master for normal/fast networks)
         magick(hero_master, "-depth", "16", "-filter", "Lanczos", "-resize", "2560x1467!", "-sigmoidal-contrast", "2.5,45%", hd_16)
-        magick(hd_16, "-depth", "16", "-blur", "0x32", blur_hd_16)
 
         avifenc("-d", "10", "-y", "444", "-q", "96", "--speed", "4", hd_16, hero_hd_avif)
-        avifenc("-d", "10", "-y", "444", "-q", "96", "--speed", "4", blur_hd_16, hero_blur_hd_avif)
         magick(hd_16, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero_hd)
-        magick(blur_hd_16, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero_blur_hd)
 
         # Low-network tier (compact 1920x1100 / 1440x825)
-        magick(hero_master, "-depth", "16", "-blur", "0x24", blur_16)
         magick(hero_master, "-depth", "16", "-resize", "1440x825!", sm_16)
 
         avifenc("-d", "10", "-y", "444", "-q", "94", "--speed", "4", hero_master, hero_avif)
-        avifenc("-d", "10", "-y", "444", "-q", "94", "--speed", "4", blur_16, hero_blur_avif)
         avifenc("-d", "10", "-y", "444", "-q", "94", "--speed", "4", sm_16, hero_sm_avif)
 
         magick(hero_master, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero)
-        magick(blur_16, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero_blur)
         magick(sm_16, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero_sm)
 
     # Project 400w thumbnails
@@ -70,7 +58,7 @@ def main():
         magick(p, "-resize", "400x", "-quality", "76", "-define", "webp:method=6", thumb)
 
     # Report summary
-    for p in [hero_hd_avif, hero_blur_hd_avif, hero_hd, hero_blur_hd, hero_avif, hero_sm_avif, hero_blur_avif, hero, hero_sm, hero_blur]:
+    for p in [hero_hd_avif, hero_hd, hero_avif, hero_sm_avif, hero, hero_sm]:
         info = subprocess.check_output(["magick", "identify", "-format", "%wx%h", p], text=True).strip()
         print(f"{os.path.relpath(p, ROOT):35s} {info:10s} {os.path.getsize(p):7d} B")
     thumbs = sorted(glob.glob(os.path.join(STATIC, "projects", "*-400.webp")))

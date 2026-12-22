@@ -33,9 +33,10 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // HTML document navigations: Network-First so templates & fingerprinted asset URLs never skew.
+  // Pages and the GitHub fragments: Network-First, so asset URLs never skew and old commits never show as recent.
+  const isFrag = url.pathname === "/commits" || url.pathname === "/contributions";
   const isNav = req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html");
-  if (isNav) {
+  if (isNav || isFrag) {
     e.respondWith(
       caches.open(CACHE).then(async (cache) => {
         try {
@@ -54,28 +55,5 @@ self.addEventListener("fetch", (e) => {
       })
     );
     return;
-  }
-
-  // HTMX read fragments: Stale-While-Revalidate.
-  const isFrag = url.pathname === "/commits" || url.pathname === "/contributions";
-  if (isFrag) {
-    e.respondWith(
-      caches.open(CACHE).then(async (cache) => {
-        const cached = await cache.match(req);
-        const update = fetch(req).then((res) => {
-          // no-store marks an empty GitHub fragment from a failed fetch: don't keep it.
-          if (res && res.ok && !/no-store/.test(res.headers.get("cache-control") || "")) cache.put(req, res.clone());
-          return res;
-        }).catch(() => null);
-
-        if (cached) {
-          e.waitUntil(update);
-          return cached;
-        }
-        const net = await update;
-        if (net) return net;
-        return new Response("", { status: 503 });
-      })
-    );
   }
 });

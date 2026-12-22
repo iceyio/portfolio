@@ -43,6 +43,20 @@ func loadRigCSS(fsys fs.FS) template.CSS {
 	return template.CSS(strings.TrimSpace(string(raw)))
 }
 
+func templateFuncs(asset, thumb func(string) string) template.FuncMap {
+	return template.FuncMap{
+		"year":      func() int { return time.Now().Year() },
+		"asset":     asset,
+		"thumb":     thumb,
+		"abs":       absURL,
+		"xhandle":   xHandle,
+		"turnstile": turnstileSiteKey,
+		"card": func(p Project, lite bool, eager ...bool) projectCard {
+			return projectCard{Project: p, Lite: lite, Eager: len(eager) > 0 && eager[0]}
+		},
+	}
+}
+
 func newMux() http.Handler {
 	static, err := fs.Sub(files, "static")
 	if err != nil {
@@ -59,16 +73,7 @@ func newMux() http.Handler {
 	store := newStaticStore(static, templates, content)
 	rigCSS := loadRigCSS(files)
 
-	funcs := template.FuncMap{
-		"year":      func() int { return time.Now().Year() },
-		"asset":     store.assetURL,
-		"thumb":     store.thumbURL,
-		"abs":       absURL,
-		"xhandle":   xHandle,
-		"turnstile": turnstileSiteKey,
-		"card":      func(p Project, lite bool, eager ...bool) projectCard { return projectCard{Project: p, Lite: lite, Eager: len(eager) > 0 && eager[0]} },
-	}
-	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/*.html"))
+	tmpl := template.Must(template.New("").Funcs(templateFuncs(store.assetURL, store.thumbURL)).ParseFS(files, "templates/*.html"))
 	pages := newPageCache(tmpl, rigCSS)
 
 	mux := http.NewServeMux()
