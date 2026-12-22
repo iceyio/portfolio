@@ -1,11 +1,11 @@
 {{template "top" .}}
-    <section class="intro intro--wide">
+    <section class="intro intro--wide wide">
       <h1 class="enter" style="--i:0">Projects</h1>
     </section>
-    <section class="enter" style="--i:1">
+    <section class="wide enter" style="--i:1">
       <div class="cards">{{range $i, $p := .Projects}}{{if $p.Image}}{{template "card" (card $p $.Lite (lt $i 6))}}{{end}}{{end}}</div>
     </section>
-    <section class="enter" style="--i:2">
+    <section class="wide enter" style="--i:2">
       <h2>CLI &amp; systems</h2>
       <div class="cards">{{range .Projects}}{{if not .Image}}{{template "card" (card . true)}}{{end}}{{end}}</div>
     </section>
