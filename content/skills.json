@@ -1,7 +1,7 @@
 [
   {
     "category": "Languages",
-    "featured": ["TypeScript", "Python", "Java", "Go", "Rust"],
+    "featured": ["Java", "TypeScript"],
     "items": [
       "TypeScript",
       "JavaScript",
@@ -20,7 +20,7 @@
   },
   {
     "category": "Frontend",
-    "featured": ["React", "Next.js", "TanStack", "Tailwind CSS"],
+    "featured": ["React", "Next.js"],
     "items": [
       "React",
       "Next.js",
@@ -36,12 +36,12 @@
   },
   {
     "category": "Mobile",
-    "featured": ["Flutter", "Jetpack Compose"],
+    "featured": [],
     "items": ["Flutter", "Jetpack Compose", "Android"]
   },
   {
     "category": "Backend",
-    "featured": ["Node.js", "Express", "Spring Boot", "gRPC"],
+    "featured": ["SpringBoot", "Node.js"],
     "items": [
       "Node.js",
       "Express",
@@ -60,7 +60,7 @@
   },
   {
     "category": "Databases & Messaging",
-    "featured": ["PostgreSQL", "Redis"],
+    "featured": ["PostgreSQL"],
     "items": [
       "PostgreSQL",
       "pgvector",
@@ -89,7 +89,7 @@
   },
   {
     "category": "AI & Machine Learning",
-    "featured": ["PyTorch", "TensorFlow", "LangChain"],
+    "featured": ["PyTorch", "LangChain"],
     "items": [
       "PyTorch",
       "TensorFlow",
@@ -112,7 +112,7 @@
   },
   {
     "category": "DevOps, Cloud & Systems",
-    "featured": ["AWS", "Docker", "Kubernetes", "Linux"],
+    "featured": ["Docker", "Linux"],
     "items": [
       "AWS",
       "GCP",
@@ -153,7 +153,7 @@
   },
   {
     "category": "Developer Tools",
-    "featured": ["Git", "Neovim"],
+    "featured": [],
     "items": [
       "Git",
       "GitHub",

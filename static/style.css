@@ -122,11 +122,15 @@ section > h2 { font-size: 20px; margin-bottom: 14px; }
 .sec-head h2 { font-size: 20px; margin: 0; }
 .sec-head .more { margin-top: 0; }
 .big { font-size: clamp(22px, 3.5vw, 28px); line-height: 1.15; margin-top: 0; }
-.cards-bar { display: flex; justify-content: flex-end; margin: 12px 0 10px; }
-.cards-bar .more { margin-top: 0; }
+.cards-bar { display: flex; justify-content: center; margin-top: 22px; }
 
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 0; text-align: left; }
 section > .cards { margin-top: 8px; }
+/* Homepage cards break out of the text column, leaving a gutter on each side for the mascot. */
+#projects .cards {
+  --w: max(100%, min(960px, 100vw / 1.125 - 320px)); /* 1.125 = the desktop .col zoom */
+  width: var(--w); margin: 20px calc((100% - var(--w)) / 2) 0; gap: 18px;
+}
 .card {
   position: relative; display: flex; flex-direction: column; min-height: 185px;
   border: 1px solid rgba(255, 255, 255, .13); border-radius: 14px; overflow: hidden;
@@ -179,6 +183,10 @@ a.card { text-decoration: none; }
   flex: 1; margin-top: 0; padding: 14px; gap: 6px;
   background: none;
 }
+#projects .card { min-height: 0; aspect-ratio: 16 / 10; }
+#projects .card-body { padding: 40px 18px 16px; }
+#projects .card h3 { font-size: 17px; }
+#projects .card p { font-size: 13.5px; white-space: normal; }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .tags li { padding: 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); font-size: 12.5px; color: rgba(255, 255, 255, .86); }
 .tags li.tag-more { padding: 0; border-style: dashed; background: transparent; border-color: rgba(255, 255, 255, .2); transition: border-color .18s ease, background-color .18s ease; }
@@ -384,6 +392,8 @@ a.card { text-decoration: none; }
   display: flex; flex-direction: column; justify-content: center;
   padding-bottom: 96px; margin-bottom: 0;
 }
+/* Sized so the full name stays on one line. */
+.intro--home h1 { font-size: clamp(16px, 6.6vw, 46px); white-space: nowrap; }
 .scroll-cue {
   position: absolute; left: 50%; bottom: 96px; translate: -50% 0;
   display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
@@ -395,7 +405,7 @@ a.card { text-decoration: none; }
 @keyframes cue-bob { 50% { transform: translateY(4px); } }
 .intro--wide { margin-bottom: 24px; }
 
-/* Mascot: fixed bottom-right companion rendered inside a unified inline SVG stage (templates/mascot.html,
+/* Mascot: fixed right-side companion (mid-height on wide screens, bottom corner on narrow ones) rendered inside a unified inline SVG stage (templates/mascot.html,
    coordinates from tools/mascot.py) so head, eyes, glasses, brows, and mouth stay locked together. */
 .mascot {
   position: fixed; right: 20px; bottom: 10px; z-index: 9;
@@ -538,6 +548,9 @@ a.card { text-decoration: none; }
   100% { transform: scale(1) rotate(0deg); }
 }
 
+@media (min-width: 1100px) {
+  .mascot { bottom: calc(50vh - var(--mascot-size, 220px) / 2); }
+}
 @media (max-width: 768px) {
   .mascot { --mascot-size: 165px; right: 10px; bottom: 8px; }
 }

@@ -118,7 +118,7 @@
 
 {{define "card"}}
 {{if .URL}}<a class="card{{if not .Image}} card--text{{end}} card--link" href="{{.URL}}" target="_blank" rel="noopener">{{else}}<article class="card{{if not .Image}} card--text{{end}}">{{end}}
-  {{if .Image}}<img class="card-media" src="{{thumb .Image}}"{{if not .Lite}} srcset="{{thumb .Image}} 400w, {{asset .Image}} 800w" sizes="(max-width: 680px) calc(100vw - 48px), 340px"{{end}}{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="{{.Title}} screenshot"{{if not .Eager}} loading="lazy" fetchpriority="low"{{end}} decoding="async">{{end}}
+  {{if .Image}}<img class="card-media" src="{{thumb .Image}}"{{if not .Lite}} srcset="{{thumb .Image}} 400w, {{asset .Image}} 800w" sizes="{{if not .Eager}}auto, {{end}}(max-width: 680px) calc(100vw - 48px), {{if .Eager}}340px{{else}}540px{{end}}"{{end}}{{if .ImgW}} width="{{.ImgW}}" height="{{.ImgH}}"{{end}} alt="{{.Title}} screenshot"{{if not .Eager}} loading="lazy" fetchpriority="low"{{end}} decoding="async">{{end}}
   <div class="card-body">
     <div class="card-head">
       <h3>{{.Title}}</h3>

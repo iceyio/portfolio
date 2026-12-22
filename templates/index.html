@@ -31,11 +31,11 @@
 
 <section id="projects" class="center enter" style="--i: 2">
   <h2 class="big">Check out my latest work</h2>
-  <div class="cards-bar">
-    <a class="more" href="/projects">All projects →</a>
-  </div>
   <div class="cards">
     {{range $i, $p := .Projects}}{{if lt $i 6}}{{template "card" (card $p $.Lite)}}{{end}}{{end}}
+  </div>
+  <div class="cards-bar">
+    <a class="cta" href="/projects">All projects →</a>
   </div>
 </section>
 
