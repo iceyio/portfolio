@@ -133,11 +133,11 @@ func TestRoutes(t *testing.T) {
 		{"/projects", "Keystone", 200},
 		{"/projects", `class="card card--text card--link"`, 200},
 		{"/projects", `<article class="card">`, 200},
-		{"/blog", "Hello World", 200},
-		{"/blog/hello-world", "Sample format:", 200},
-		{"/blog/hello-world", "← Back", 200},
-		{"/blog/hello-world", "data-back", 200},
-		{"/blog/hello-world", `class="show-scrollbar"`, 200},
+		{"/blog", "Knowledge Graph vs Grep vs Embeddings", 200},
+		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "The short answer", 200},
+		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "← Back", 200},
+		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "data-back", 200},
+		{"/blog/knowledge-graph-vs-grep-vs-embeddings", `class="show-scrollbar"`, 200},
 		{"/blog/nope", "", 404},
 		{"/blog/..%2fmain.go", "", 404},
 		{"/commits", "Fix the thing</a>", 200},
@@ -1108,7 +1108,7 @@ func TestSEOFilesAndHead(t *testing.T) {
 	for _, u := range urlset.URLs {
 		locs[u.Loc] = true
 	}
-	for _, want := range []string{"/", "/projects", "/skills", "/blog", "/blog/hello-world"} {
+	for _, want := range []string{"/", "/projects", "/skills", "/blog", "/blog/knowledge-graph-vs-grep-vs-embeddings"} {
 		if !locs[site.URL+want] {
 			t.Errorf("sitemap missing %s", want)
 		}
@@ -1175,7 +1175,7 @@ func TestSEOFilesAndHead(t *testing.T) {
 	}
 
 	ldRe := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
-	for path, wantType := range map[string]string{"/": "Person", "/projects": "ItemList", "/blog/hello-world": "BlogPosting"} {
+	for path, wantType := range map[string]string{"/": "Person", "/projects": "ItemList", "/blog/knowledge-graph-vs-grep-vs-embeddings": "BlogPosting"} {
 		_, body, _ := get(path)
 		m := ldRe.FindStringSubmatch(body)
 		if m == nil {

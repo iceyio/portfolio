@@ -94,7 +94,7 @@ section > h2 { font-size: 20px; margin-bottom: 14px; }
 
 /* Blog post body */
 .post-cover { margin: 0 0 24px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
-.post-cover img { display: block; width: 100%; max-height: 360px; object-fit: cover; color: transparent; font-size: 0; }
+.post-cover img { display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover; color: transparent; font-size: 0; }
 .post { color: rgba(255, 255, 255, .78); font-size: 16px; line-height: 1.75; }
 .post > * + * { margin-top: 1em; }
 .post h2 { margin-top: 1.8em; font-size: 20px; color: var(--text); }
