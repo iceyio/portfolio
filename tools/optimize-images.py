@@ -70,10 +70,12 @@ def main():
 
 
 def icons_and_share_image():
-    """Favicons from art/spiral.png; link-preview image from art/preview.png."""
+    """Favicons from the mascot's head on the site blue; link-preview image from art/preview.png."""
     art = os.path.join(ROOT, "art")
-    with Image.open(os.path.join(art, "spiral.png")) as src:
-        icon = src.convert("RGBA")
+    with Image.open(os.path.join(art, "mascot", "reference.png")) as src:
+        head = src.convert("RGBA").crop((120, 100, 1620, 1600))
+        icon = Image.new("RGB", head.size, (58, 116, 190))
+        icon.paste(head, mask=head.getchannel("A"))
         for size in (32, 180, 192, 512):
             out = os.path.join(STATIC, f"icon-{size}.png")
             icon.resize((size, size), Image.LANCZOS).save(out, optimize=True)

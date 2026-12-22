@@ -35,25 +35,29 @@ p { margin: 0; }
 .hero-bg {
   position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; min-height: 100%;
   z-index: 0; pointer-events: none; overflow: hidden;
-  background-position: center top; background-size: cover;
-  background-image: url(/static/hero-hd.webp), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
-  background-image: image-set(url(/static/hero-hd.avif) type("image/avif"), url(/static/hero-hd.webp) type("image/webp")), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
+  background: radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
   animation: fade-in 1.2s ease-out backwards;
 }
-.low-net .hero-bg {
-  background-image: url(/static/hero.webp), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
-  background-image: image-set(url(/static/hero.avif) type("image/avif"), url(/static/hero.webp) type("image/webp")), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
+/* Tiny inline copy of the hero. Firefox decodes CSS backgrounds late on every page change, so this shows until the full image is ready. */
+.hero-bg img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.hero-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background-position: center top; background-size: cover;
+  background-image: url(/static/hero-hd.webp);
+  background-image: image-set(url(/static/hero-hd.avif) type("image/avif"), url(/static/hero-hd.webp) type("image/webp"));
+}
+.low-net .hero-bg::after {
+  background-image: url(/static/hero.webp);
+  background-image: image-set(url(/static/hero.avif) type("image/avif"), url(/static/hero.webp) type("image/webp"));
 }
 @media (max-width: 768px) {
-  .low-net .hero-bg {
-    background-image: url(/static/hero-sm.webp), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
-    background-image: image-set(url(/static/hero-sm.avif) type("image/avif"), url(/static/hero-sm.webp) type("image/webp")), radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
+  .low-net .hero-bg::after {
+    background-image: url(/static/hero-sm.webp);
+    background-image: image-set(url(/static/hero-sm.avif) type("image/avif"), url(/static/hero-sm.webp) type("image/webp"));
   }
 }
 .save-data body, .save-data h1, .save-data .big { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.save-data .hero-bg {
-  background-image: radial-gradient(ellipse at 89% 20%, #5d6974 0%, #204a7e 35%, #000 80%);
-}
+.save-data .hero-bg img, .save-data .hero-bg::after { display: none; }
 
 .col { position: relative; z-index: 1; max-width: 640px; margin: 0 auto; padding: 96px 24px 56px; }
 section { margin-bottom: 56px; }
