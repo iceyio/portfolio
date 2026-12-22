@@ -1,7 +1,7 @@
 [
   {
     "category": "Languages",
-    "featured": ["Java", "TypeScript"],
+    "featured": ["TypeScript", "Java", "Go"],
     "items": [
       "TypeScript",
       "JavaScript",
@@ -41,7 +41,7 @@
   },
   {
     "category": "Backend",
-    "featured": ["SpringBoot", "Node.js"],
+    "featured": ["Spring Boot", "Node.js"],
     "items": [
       "Node.js",
       "Express",
@@ -124,7 +124,6 @@
       "GitHub Actions",
       "Caddy",
       "Linux",
-      "Nix / NixOS",
       "Networking (BGP / OSPF / VLANs)",
       "SSH"
     ]

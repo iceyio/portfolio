@@ -148,7 +148,7 @@ section > h2 { font-size: 20px; margin-bottom: 14px; }
 section > .cards { margin-top: 8px; }
 /* Card sections break out of the text column, leaving a gutter on each side for the mascot. */
 .wide {
-  --w: max(100%, min(800px, 100vw / 1.125 - 320px)); /* 1.125 = the desktop .col zoom */
+  --w: max(100%, min(700px, 100vw / 1.125 - 320px)); /* 1.125 = the desktop .col zoom */
   width: var(--w); margin-inline: calc((100% - var(--w)) / 2);
 }
 .wide .cards { gap: 16px; }
