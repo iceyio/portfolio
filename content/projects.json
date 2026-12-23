@@ -8,14 +8,6 @@
     "url": "https://github.com/iceyio/ryzen-power-manager"
   },
   {
-    "title": "Portfolio",
-    "dates": "Dec 2026",
-    "summary": "This site: Go and htmx, self-hosted with Docker, Caddy, and GitHub Actions.",
-    "tech": ["Go", "HTMX", "Docker", "Caddy"],
-    "image": "/static/projects/portfolio.webp",
-    "url": "https://github.com/iceyio/portfolio"
-  },
-  {
     "title": "Kausap",
     "dates": "Nov 2026",
     "summary": "Multi-workspace Messenger AI chatbot platform with RAG and team inbox.",
@@ -24,19 +16,12 @@
     "url": "https://github.com/iceyio/ai-social-media-messaging-platform"
   },
   {
-    "title": "Boss Mike Storefront",
-    "dates": "Oct 2026",
-    "summary": "Public retail and wholesale e-commerce storefront for Boss Mike Meat Trading.",
-    "tech": ["TypeScript", "React", "Spring Boot", "Tailwind CSS"],
-    "image": "/static/projects/bossmike-customer.webp",
-    "url": "https://boss-mike-meat-trading.com"
-  },
-  {
     "title": "Boss Mike Meat Trading",
     "dates": "Oct 2026",
-    "summary": "Internal operations, inventory, and sales admin dashboard for a client.",
-    "tech": ["TypeScript", "React", "Spring Boot", "PostgreSQL"],
-    "image": "/static/projects/bossmike-admin.webp"
+    "summary": "Retail and wholesale storefront plus an admin dashboard for inventory and sales, built for a client.",
+    "tech": ["TypeScript", "React", "Spring Boot", "PostgreSQL", "Tailwind CSS"],
+    "image": "/static/projects/bossmike-admin.webp",
+    "url": "https://boss-mike-meat-trading.com"
   },
   {
     "title": "Spiral SMP Essentials",

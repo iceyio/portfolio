@@ -81,9 +81,9 @@ func TestRoutes(t *testing.T) {
 		{"/", "Immanuel Isaiah", 200},
 		{"/", "Science in Information Technology", 200},
 		{"/", "Ryzen Power Manager", 200},
-		{"/", "https://github.com/iceyio/portfolio", 200},
+		{"/", "Spiral SMP Essentials", 200},
 		{"/projects", "https://modrinth.com/plugin/spiral-smp-essentials", 200},
-		{"/", "Boss Mike Storefront", 200},
+		{"/", "FlipIT", 200},
 		{"/", "Boss Mike Meat Trading", 200},
 		{"/", `class="project"`, 200},
 		{"/", `class="socials enter"`, 200},
@@ -108,7 +108,6 @@ func TestRoutes(t *testing.T) {
 		{"/projects", `title="List" aria-pressed="true"`, 200},
 		{"/projects", `<div class="projects">`, 200},
 		{"/blog", `intro--wide`, 200},
-		{"/projects", `<article class="project">`, 200},
 		{"/blog", "Knowledge Graph vs Grep vs Embeddings", 200},
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "The short answer", 200},
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "← Back", 200},
@@ -168,7 +167,6 @@ func TestRoutes(t *testing.T) {
 		{"/", `class="field-hint"`, 200},
 		{"/", `github →`, 200},
 		{"/contact", `id="contact-form"`, 200},
-		{"/", `Built in <strong>Go</strong> and <strong>HTMX</strong>`, 200},
 		{"/", `Immanuel Isaiah`, 200},
 		{"/", `site-footer--full`, 200},
 		{"/projects", `class="mascot is-loading"`, 200},
@@ -644,6 +642,13 @@ image: /static/posts/cover.webp
 	}
 	if !strings.Contains(blogBuf.String(), `class="post-thumb" src="/static/posts/cover.webp"`) {
 		t.Errorf("blog.html missing post-thumb for post image")
+	}
+	var projectsBuf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&projectsBuf, "projects.html", page{Site: s, Title: "Projects"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(projectsBuf.String(), `<article class="project">`) {
+		t.Errorf("projects.html should render a project without a url as an article")
 	}
 	if err := tmpl.ExecuteTemplate(&postBuf, "post.html", page{Site: s, Title: s.Posts[0].Title, Post: s.Posts[0], Body: s.Posts[0].Body}); err != nil {
 		t.Fatal(err)
