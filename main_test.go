@@ -124,6 +124,8 @@ func TestRoutes(t *testing.T) {
 		{"/contributions", `class="heatmap"`, 200},
 		{"/contributions", "hm-l4", 200},
 		{"/contributions", "42 contributions in the last year", 200},
+		{"/contributions", `class="hm-tip"`, 200},
+		{"/contributions", `data-tip="5 contributions on December 2nd."`, 200},
 		{"/static/site.js", "scrollTo", 200},
 		{"/static/hero-hd.avif", "ftyp", 200},
 		{"/static/hero-hd.webp", "WEBP", 200},
@@ -192,6 +194,9 @@ func TestRoutes(t *testing.T) {
 		s := string(body)
 		if res.StatusCode != c.code || !strings.Contains(s, c.want) {
 			t.Errorf("%s: got %d, want %d containing %q", c.path, res.StatusCode, c.code, c.want)
+		}
+		if c.path == "/contributions" && strings.Contains(s, `title="5 contributions on December 2nd."`) {
+			t.Errorf("/contributions: unexpected native title tooltip still present")
 		}
 		if c.path == "/" {
 			if strings.Contains(s, `fonts.googleapis.com`) {

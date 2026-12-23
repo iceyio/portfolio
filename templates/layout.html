@@ -150,13 +150,14 @@
   <div class="hm-scroll">
     <div class="hm-months" aria-hidden="true">{{range .Months}}<span style="grid-column:{{.Col}}">{{.Name}}</span>{{end}}</div>
     <div class="hm-grid" role="img" aria-label="{{if .Total}}{{.Total}}{{else}}GitHub contribution heatmap{{end}}">
-      {{- range .Days}}{{if lt .Level 0}}<span class="hm-pad" aria-hidden="true"></span>{{else}}<span class="hm-cell hm-l{{.Level}}" title="{{.Label}}"></span>{{end}}{{end -}}
+      {{- range .Days}}{{if lt .Level 0}}<span class="hm-pad" aria-hidden="true"></span>{{else}}<span class="hm-cell hm-l{{.Level}}" data-tip="{{.Label}}"></span>{{end}}{{end -}}
     </div>
   </div>
   <div class="hm-foot">
     <span class="hm-total">{{.Total}}</span>
     <span class="hm-legend" aria-hidden="true">Less <i class="hm-cell hm-l0"></i><i class="hm-cell hm-l1"></i><i class="hm-cell hm-l2"></i><i class="hm-cell hm-l3"></i><i class="hm-cell hm-l4"></i> More</span>
   </div>
+  <div class="hm-tip" role="tooltip" aria-hidden="true"></div>
 </div>
 {{- else}}
 <p class="empty">No contribution activity to show right now.</p>

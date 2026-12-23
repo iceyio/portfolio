@@ -317,3 +317,102 @@ if ("serviceWorker" in navigator) {
     else setTimeout(reg, 800);
   }, { once: true });
 }
+
+// Custom hover/tap popover for the GitHub contribution heatmap.
+let hmCell = null, hmTip = null, hmHideTimer = 0, hmPinned = false, hmLastPtr = "";
+const setHmTipText = (tip, raw) => {
+  const text = raw.trim().replace(/\.$/, "");
+  const sep = text.indexOf(" on ");
+  if (sep > 0) {
+    const strong = document.createElement("strong");
+    strong.textContent = text.slice(0, sep);
+    const span = document.createElement("span");
+    span.textContent = text.slice(sep);
+    tip.replaceChildren(strong, span);
+    return;
+  }
+  tip.textContent = text;
+};
+const hideHmTip = () => {
+  clearTimeout(hmHideTimer);
+  hmHideTimer = 0;
+  if (hmCell) hmCell.classList.remove("is-active");
+  if (hmTip) {
+    hmTip.classList.remove("is-open");
+    hmTip.setAttribute("aria-hidden", "true");
+  }
+  hmCell = null;
+  hmTip = null;
+  hmPinned = false;
+};
+const showHmTip = (cell, pin) => {
+  clearTimeout(hmHideTimer);
+  hmHideTimer = 0;
+  const hm = cell.closest(".heatmap");
+  const tip = hm && hm.querySelector(".hm-tip");
+  const raw = cell.dataset.tip;
+  if (!hm || !tip || !raw) return;
+  if (hmCell && hmCell !== cell) hmCell.classList.remove("is-active");
+  if (hmTip && hmTip !== tip) {
+    hmTip.classList.remove("is-open");
+    hmTip.setAttribute("aria-hidden", "true");
+  }
+  hmCell = cell;
+  hmTip = tip;
+  hmPinned = Boolean(pin);
+  cell.classList.toggle("is-active", hmPinned);
+  setHmTipText(tip, raw);
+
+  const hmRect = hm.getBoundingClientRect();
+  const cellRect = cell.getBoundingClientRect();
+  const scale = hm.offsetWidth ? hmRect.width / hm.offsetWidth : 1;
+  const x = (cellRect.left + cellRect.width / 2 - hmRect.left) / scale - hm.clientLeft;
+  const y = (cellRect.top - hmRect.top) / scale - hm.clientTop;
+  const tipW = tip.offsetWidth;
+  const pad = 6;
+  const maxLeft = Math.max(pad, hm.clientWidth - tipW - pad);
+  const tipLeft = Math.max(pad, Math.min(x - tipW / 2, maxLeft));
+  const arrowX = Math.max(12, Math.min(x - tipLeft, tipW - 12));
+  tip.style.left = `${tipLeft}px`;
+  tip.style.top = `${y}px`;
+  tip.style.setProperty("--arrow-x", `${arrowX}px`);
+  tip.setAttribute("aria-hidden", "false");
+  tip.classList.add("is-open");
+};
+
+document.addEventListener("pointerdown", (e) => {
+  hmLastPtr = e.pointerType || "";
+}, { passive: true });
+document.addEventListener("pointerover", (e) => {
+  if (e.pointerType === "touch") return;
+  const cell = e.target.closest && e.target.closest(".hm-grid .hm-cell");
+  if (cell) showHmTip(cell, false);
+});
+document.addEventListener("pointerout", (e) => {
+  if (e.pointerType === "touch" || !hmCell) return;
+  const cell = e.target.closest && e.target.closest(".hm-grid .hm-cell");
+  if (cell !== hmCell) return;
+  const to = e.relatedTarget;
+  if (to && to.closest && to.closest(".hm-grid .hm-cell")) return;
+  if (to && to.closest && to.closest(".hm-grid") && !(to.classList && to.classList.contains("hm-pad"))) {
+    hmHideTimer = setTimeout(hideHmTip, 60);
+    return;
+  }
+  hideHmTip();
+});
+document.addEventListener("click", (e) => {
+  if ((e.pointerType || hmLastPtr) !== "touch") return;
+  const cell = e.target.closest && e.target.closest(".hm-grid .hm-cell");
+  if (cell) {
+    if (hmPinned && hmCell === cell) hideHmTip();
+    else showHmTip(cell, true);
+    return;
+  }
+  if (hmPinned) hideHmTip();
+});
+document.addEventListener("scroll", (e) => {
+  if (hmTip && e.target && e.target.classList && e.target.classList.contains("hm-scroll")) hideHmTip();
+}, { capture: true, passive: true });
+addEventListener("resize", () => {
+  if (hmTip) hideHmTip();
+}, { passive: true });

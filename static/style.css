@@ -241,6 +241,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 
 /* GitHub contribution heatmap */
 .heatmap {
+  position: relative;
   padding: 14px 16px;
   border: 1px solid rgba(255, 255, 255, .11); border-radius: 14px;
   background: linear-gradient(155deg, rgba(255, 255, 255, .05) 0%, rgba(10, 14, 24, .56) 55%, rgba(8, 12, 20, .72) 100%);
@@ -260,6 +261,7 @@ a.project:hover .card-media { transform: scale(1.03); }
   gap: 3px; min-width: 480px;
 }
 .hm-cell { display: block; aspect-ratio: 1; border-radius: 2px; }
+.hm-grid .hm-cell.is-active { outline: 1px solid rgba(255, 255, 255, .65); outline-offset: 1px; }
 @media (hover: hover) {
   .hm-grid .hm-cell:hover { outline: 1px solid rgba(255, 255, 255, .65); outline-offset: 1px; transform: scale(1.2); }
 }
@@ -272,6 +274,28 @@ a.project:hover .card-media { transform: scale(1.03); }
 .hm-total { font-size: 12px; color: var(--muted); }
 .hm-legend { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
 .hm-legend .hm-cell { width: 9px; height: 9px; aspect-ratio: auto; }
+.hm-tip {
+  position: absolute; left: 0; top: 0; z-index: 5;
+  width: max-content; max-width: calc(100% - 12px);
+  padding: 5px 10px; border-radius: 8px;
+  pointer-events: none;
+  background: #fff; color: #111318;
+  font: 500 12px/1.25 "DM Sans", system-ui, sans-serif; letter-spacing: -.01em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .32);
+  opacity: 0;
+  transform: translateY(calc(-100% - 4px)) scale(.88);
+  transform-origin: var(--arrow-x, 50%) 100%;
+  transition: opacity .15s ease, transform .24s cubic-bezier(.34, 1.56, .64, 1);
+}
+.hm-tip::after {
+  content: ""; position: absolute; left: var(--arrow-x, 50%); bottom: -3.5px;
+  width: 7px; height: 7px; margin-left: -3.5px;
+  background: #fff; border-bottom-right-radius: 1px;
+  transform: rotate(45deg);
+}
+.hm-tip.is-open { opacity: 1; transform: translateY(calc(-100% - 10px)) scale(1); }
+.hm-tip strong { font-weight: 600; color: #111318; }
+.hm-tip span { font-weight: 400; color: rgba(17, 19, 24, .64); }
 
 /* Full-screen gradient contact footer & bottom credit */
 .site-footer {
@@ -678,8 +702,8 @@ a.project:hover .card-media { transform: scale(1.03); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .dock a, .dock a::before, .dock a::after, .project-shot, .card-media, .view-toggle button, .social-link, .cta, .scroll-cue, .field-hint { transition: none; }
-  a.project:hover .card-media, .social-link:hover { transform: none; }
+  .dock a, .dock a::before, .dock a::after, .project-shot, .card-media, .view-toggle button, .social-link, .cta, .scroll-cue, .field-hint, .hm-tip { transition: none; }
+  a.project:hover .card-media, .social-link:hover, .hm-grid .hm-cell:hover { transform: none; }
   .enter, .in-site .enter, .hero-bg, .scroll-cue svg { animation: none; }
   .m-wave .m-rig, .m-land *, .m-bounce *, .is-held .m-body-dangle, .m-dizzy *, .m-pat * { animation: none !important; }
   .m-dizzy .m-dizzy-star-1 { translate: -280px 10px; }
