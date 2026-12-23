@@ -104,6 +104,13 @@
     "url": "https://github.com/iceyio/library-management-system"
   },
   {
+    "title": "System76 Scheduler Mango",
+    "dates": "Dec 2026",
+    "summary": "Daemon that tells system76-scheduler which window is focused in the Mango compositor.",
+    "tech": ["Rust", "Nix", "Linux"],
+    "url": "https://github.com/iceyio/system76-scheduler-mango"
+  },
+  {
     "title": "Docker Networking Lab",
     "dates": "Dec 2026",
     "summary": "Container-based network labs with FRRouting (BGP, OSPF, BFD) and VLANs.",
