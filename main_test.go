@@ -146,7 +146,13 @@ func TestRoutes(t *testing.T) {
 		{"/", `class="m-body-dangle"`, 200},
 		{"/", `class="m-lids m-lids-wide"`, 200},
 		{"/", `class="m-lids m-lids-happy"`, 200},
+		{"/", `class="m-lids m-lids-dizzy"`, 200},
 		{"/", `class="m-mouth-surprised"`, 200},
+		{"/", `class="m-mouth-dizzy"`, 200},
+		{"/", `class="m-mouth-pat"`, 200},
+		{"/", `class="m-fx-hit"`, 200},
+		{"/", `class="m-fx-dizzy"`, 200},
+		{"/", `class="m-fx-pat"`, 200},
 		{"/", `class="m-bubble"`, 200},
 		{"/", `class="m-flip"`, 200},
 		{"/", `class="sec-head"`, 200},
@@ -168,6 +174,8 @@ func TestRoutes(t *testing.T) {
 		{"/projects", `intro--wide`, 200},
 		{"/blog", `class="page-sub"`, 200},
 		{"/static/mascot.js", "m-bounce", 200},
+		{"/static/mascot.js", "m-dizzy", 200},
+		{"/static/mascot.js", "m-pat", 200},
 		{"/static/mascot/rig.css", "--neck:", 200},
 		{"/static/mascot/atlas-hd.webp", "WEBP", 200},
 		{"/static/mascot/atlas.webp", "WEBP", 200},
@@ -781,6 +789,12 @@ func TestCompressionAndCaching(t *testing.T) {
 	}
 	if !strings.Contains(string(cssPlain), "-webkit-tap-highlight-color: transparent") {
 		t.Errorf("style.css missing -webkit-tap-highlight-color: transparent for mobile mascot")
+	}
+	if strings.Contains(string(cssPlain), "m-bounce-crouch") {
+		t.Errorf("style.css should not use m-bounce-crouch during hit animation")
+	}
+	if !strings.Contains(string(cssPlain), ".m-dizzy *") || !strings.Contains(string(cssPlain), ".m-pat *") {
+		t.Errorf("style.css missing reduced-motion rules for .m-dizzy and .m-pat")
 	}
 	css304, _ := get(string(m), "gzip", cssRes.Header.Get("ETag"))
 	if css304.StatusCode != http.StatusNotModified {

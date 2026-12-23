@@ -8,9 +8,14 @@
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-  // Decoding and animating the mascot during the page fade drops frames on slow devices, so both wait for it to end.
-  const entranceDone = Promise.allSettled(
-    document.getAnimations().filter((a) => /^(enter|enter-nav|fade-in)$/.test(a.animationName)).map((a) => a.finished));
+  // Reveal waits only for the heading entrance (0.8s desktop, 0.45s touch, 0s reduced-motion);
+  // continuous mascot animations wait for the full page entrance to settle.
+  const animsFinished = (list) => Promise.allSettled(list.map((a) => a.finished));
+  const entranceDone = animsFinished(
+    document.getAnimations().filter((a) => /^(enter|enter-nav|fade-in)$/.test(a.animationName)));
+  const h1 = document.querySelector("h1");
+  const heroDone = animsFinished(
+    h1 ? h1.getAnimations().filter((a) => /^(enter|enter-nav)$/.test(a.animationName)) : []);
 
   const PAGES = {
     home: {
@@ -30,6 +35,20 @@
   const pageKey = path === "/projects" ? "projects" : path === "/blog" ? "blog" : "home";
   const pageCopy = PAGES[pageKey];
   const HURT = ["Ow!! Hey!", "Watch the glasses! > <", "Bonk! That hurt!", "Ouch, easy there!", "Oof! > <"];
+  const DIZZY = [
+    "Whoa... the room is spinning...",
+    "Too many bonks... @_@",
+    "Everything's blurry... my glasses...",
+    "Okay okay, I see stars!!",
+    "Mercy... I'm dizzy~",
+  ];
+  const PAT = [
+    "Hehe, thanks~",
+    "Ooh, nice head pats!",
+    "Don't mess up the hair~",
+    "Okay, that's actually nice~",
+    "*happy dev noises*",
+  ];
   const HIT_COUNT = [
     (n) => `Hits from everyone: ${n}!`,
     (n) => `Global bonk counter: ${n} > <`,
@@ -51,6 +70,19 @@
   const FLING_SPEED = 950;
   const EDGE_FLING_SPEED = 650;
   const GRAVITY_FLING = 1900;
+  const DIZZY_HITS = 5;
+  const DIZZY_WINDOW_MS = 3500;
+  const DIZZY_MS = 4200;
+  const DIZZY_EXTEND_MS = 2200;
+  const PAT_HEAD_FRAC = 0.68;
+  const PAT_REVERSALS = 2;
+  const PAT_MIN_TRAVEL = 0.45;
+  const PAT_CIRCULAR_TRAVEL = 1.1;
+  const PAT_STEP_MIN = 0.06;
+  const PAT_IDLE_END_MS = 450;
+  const PAT_LEAVE_END_MS = 220;
+  const PAT_DECAY_MS = 500;
+  const PAT_BUBBLE_COOLDOWN_MS = 4000;
   const POS_KEY = "mascot-pos";
 
   const loadPos = () => {
@@ -147,7 +179,7 @@
         poseTimer = setTimeout(() => {
           if (tok !== poseTok) return;
           posePrio = 0;
-          if (ctx.isIdle()) {
+          if (ctx.isNeutral()) {
             d.pose = "stand";
             el.classList.remove("m-wave");
           }
@@ -191,7 +223,7 @@
     }
 
     function playWave(ms = 1600, prio = 0) {
-      if (!ctx.isIdle()) return;
+      if (!ctx.isNeutral()) return;
       setPose("wave", { ms, prio, wave: true });
       eyes([["happy", ms], ["open"]], 1);
       if (!mouthLocked) lockMouth("open", Math.min(ms, 900));
@@ -201,7 +233,7 @@
       clearTimeout(blinkTimer);
       if (document.hidden || ctx.isDismissed()) return;
       blinkTimer = setTimeout(() => {
-        if (ctx.isReady() && ctx.isVisible() && !document.hidden && ctx.isIdle()) {
+        if (ctx.isReady() && ctx.isVisible() && !document.hidden && ctx.isNeutral()) {
           eyes([["half", 50], ["closed", 70], ["half", 50], ["open"]], 1);
         }
         scheduleBlink(2500 + Math.random() * 3500);
@@ -212,7 +244,7 @@
       clearTimeout(fidgetTimer);
       if (document.hidden || ctx.isDismissed() || reduce) return;
       fidgetTimer = setTimeout(() => {
-        if (ctx.isReady() && ctx.isVisible() && !document.hidden && ctx.isIdle() && !ctx.isOver()) {
+        if (ctx.isReady() && ctx.isVisible() && !document.hidden && ctx.isNeutral() && !ctx.isOver()) {
           if (Math.random() < 0.6) playWave(1500, 0);
           else eyes([["half", 1100], ["open"]], 1);
         }
@@ -228,15 +260,60 @@
       playWave,
       onTap() {
         posePrio = 0;
-        setPose("stand", { prio: 0 });
+        setPose("startled", { ms: 600, prio: 2 });
         eyes([["hurt", 650], ["open"]], 2);
         lockMouth("hurt", 650);
       },
-      onHold() {
+      onDizzy() {
+        posePrio = 3;
+        eyePrio = 3;
+        clearTimeout(poseTimer);
+        clearTimeout(eyeTimer);
+        el.classList.remove("m-wave");
+        d.pose = "startled";
+        d.eyes = "dizzy";
+        lockMouth("dizzy", 0);
+      },
+      onDizzyEnd() {
+        posePrio = 0;
+        eyePrio = 0;
+        mouthLocked = false;
+        clearTimeout(poseTimer);
+        clearTimeout(eyeTimer);
+        clearTimeout(mouthTimer);
+        d.pose = "stand";
+        syncMouth();
+        eyes([["closed", 120], ["half", 120], ["open"]], 1);
+      },
+      onPatStart() {
         posePrio = 2;
         eyePrio = 2;
         clearTimeout(poseTimer);
         clearTimeout(eyeTimer);
+        el.classList.remove("m-wave");
+        d.pose = "stand";
+        d.eyes = "happy";
+        lockMouth("pat", 0);
+      },
+      onPatEnd() {
+        posePrio = 0;
+        eyePrio = 0;
+        mouthLocked = false;
+        clearTimeout(poseTimer);
+        clearTimeout(eyeTimer);
+        clearTimeout(mouthTimer);
+        if (ctx.isIdle()) {
+          d.pose = "stand";
+          d.eyes = "open";
+          syncMouth();
+        }
+      },
+      onHold() {
+        posePrio = 3;
+        eyePrio = 3;
+        clearTimeout(poseTimer);
+        clearTimeout(eyeTimer);
+        el.classList.remove("m-wave");
         d.pose = "dangle";
         d.eyes = "wide";
         lockMouth("surprised", 0);
@@ -274,19 +351,18 @@
 
   function createAtlasLoader(el, onReady, onError) {
     const atlas = el.querySelector("#m-atlas");
-    let stopped = false, idleId = 0, delayId = 0, fallbackId = 0;
+    let stopped = false, rafId = 0;
 
     const finishReady = () => {
       if (stopped) return;
-      clearTimeout(fallbackId);
-      fallbackId = 0;
+      rafId = 0;
       onReady();
     };
     const finishError = () => {
       if (stopped) return;
       stopped = true;
-      clearTimeout(fallbackId);
-      fallbackId = 0;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
       onError();
     };
 
@@ -295,22 +371,29 @@
         atlas.addEventListener("error", finishError, { once: true });
         onReady();
       } else {
-        const hydrate = () => {
+        // The 1024px atlas is already sharp up to 2x screens and decodes 4x faster. Keep in step with templates/mascot.html.
+        const small = root.classList.contains("low-net") || matchMedia("(max-width: 768px), (max-resolution: 2dppx)").matches;
+        const src = (small && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
+
+        const img = new Image();
+        img.decoding = "async";
+        const imgReady = new Promise((resolve, reject) => {
+          img.addEventListener("load", resolve, { once: true });
+          img.addEventListener("error", reject, { once: true });
+          img.src = src;
+          if (img.complete) {
+            if (img.naturalWidth) resolve();
+            else reject();
+          }
+        }).then(() => (img.decode ? img.decode().catch(() => {}) : undefined));
+
+        Promise.all([imgReady, heroDone]).then(() => {
           if (stopped) return;
-          // The 1024px atlas is already sharp up to 2x screens and decodes 4x faster. Keep in step with templates/mascot.html.
-          const small = root.classList.contains("low-net") || matchMedia("(max-width: 768px), (max-resolution: 2dppx)").matches;
-          const src = (small && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
-          atlas.addEventListener("load", finishReady, { once: true });
           atlas.addEventListener("error", finishError, { once: true });
           atlas.setAttribute("href", src);
           atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", src);
-          fallbackId = setTimeout(finishReady, 1200);
-        };
-        entranceDone.then(() => {
-          if (stopped) return;
-          if ("requestIdleCallback" in window) idleId = requestIdleCallback(hydrate, { timeout: 600 });
-          else delayId = setTimeout(hydrate, 150);
-        });
+          rafId = requestAnimationFrame(finishReady);
+        }, finishError);
       }
     } else {
       onReady();
@@ -319,9 +402,8 @@
     return {
       stop() {
         stopped = true;
-        if (idleId && "cancelIdleCallback" in window) cancelIdleCallback(idleId);
-        clearTimeout(delayId);
-        clearTimeout(fallbackId);
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = 0;
       },
     };
   }
@@ -555,6 +637,9 @@
     let state = "idle"; // "idle" | "held" | "flung" | "dismissed"
     let vx = 0, vy = 0, swingAngle = 0, swingVel = 0, flingRot = 0, flingSpin = 0;
     let ptr = null, near = false, over = false, visible = true, raf = 0, last = 0, ready = false;
+    let dizzy = false, dizzyTimer = 0, hitTimes = [];
+    let patting = false, patTravel = 0, patReversals = 0, patDir = 0, patLastX = null, patLastY = null;
+    let patSegDist = 0, patRubBias = 0, patEndTimer = 0, patDecayTimer = 0, lastPatBubble = -Infinity;
     const cur = { px: 0, py: 0, hx: 0, hy: 0, hr: 0 };
     const tgt = { ...cur };
     const wander = { x: 0, y: 0 };
@@ -571,11 +656,78 @@
     const expr = createExpressions(el, d, {
       reduce,
       isIdle: () => state === "idle",
+      isNeutral: () => state === "idle" && !dizzy && !patting,
       isOver: () => over,
       isDismissed: () => state === "dismissed",
       isVisible: () => visible,
       isReady: () => ready,
     });
+
+    const resetPatTrack = () => {
+      patTravel = 0;
+      patReversals = 0;
+      patDir = 0;
+      patLastX = null;
+      patLastY = null;
+      patSegDist = 0;
+      clearTimeout(patDecayTimer);
+      patDecayTimer = 0;
+    };
+
+    const endPat = (restore = true) => {
+      clearTimeout(patEndTimer);
+      patEndTimer = 0;
+      resetPatTrack();
+      patRubBias = 0;
+      if (!patting) return;
+      patting = false;
+      el.classList.remove("m-pat");
+      if (restore) expr.onPatEnd();
+      wake();
+    };
+
+    const startPat = () => {
+      if (patting || dizzy || state !== "idle") return;
+      patting = true;
+      el.classList.add("m-pat");
+      expr.onPatStart();
+      const now = performance.now();
+      if (now - lastPatBubble > PAT_BUBBLE_COOLDOWN_MS) {
+        lastPatBubble = now;
+        bubble.say(bubble.pick(PAT, "pat"), { ms: 2800, prio: 2 });
+      }
+      wake();
+    };
+
+    const clearDizzy = (recover = true) => {
+      clearTimeout(dizzyTimer);
+      dizzyTimer = 0;
+      if (!dizzy) return;
+      dizzy = false;
+      el.classList.remove("m-dizzy");
+      if (recover && state === "idle") {
+        expr.onDizzyEnd();
+        wake();
+      }
+    };
+
+    const startDizzy = () => {
+      endPat(false);
+      hitTimes.length = 0;
+      dizzy = true;
+      el.classList.add("m-dizzy");
+      expr.onDizzy();
+      bubble.say(bubble.pick(DIZZY, "dizzy"), { ms: 3400, prio: 3, hurt: true });
+      clearTimeout(dizzyTimer);
+      dizzyTimer = setTimeout(() => clearDizzy(true), DIZZY_MS);
+      wake();
+    };
+
+    const inPatZone = (x, y, r) => {
+      const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+      const [hx0, hy0, hx1, hy1] = layout.getGeom().HIT[0];
+      return fx >= hx0 && fx <= hx1 && fy >= hy0 && fy <= hy0 + (hy1 - hy0) * PAT_HEAD_FRAC;
+    };
 
     const scheduleWander = (delay) => {
       clearTimeout(wanderTimer);
@@ -604,6 +756,20 @@
       const wasOver = over;
       const { HIT, EYES } = layout.getGeom();
       if (state !== "idle" || !r.width || !r.height) {
+        near = over = false;
+        for (const k in tgt) tgt[k] = 0;
+      } else if (patting) {
+        near = over = true;
+        tgt.px = 0;
+        tgt.py = 0;
+        if (reduce) {
+          tgt.hx = tgt.hy = tgt.hr = 0;
+        } else {
+          tgt.hx = patRubBias * 14;
+          tgt.hy = 18 + Math.abs(patRubBias) * 6;
+          tgt.hr = patRubBias * 5.5;
+        }
+      } else if (dizzy) {
         near = over = false;
         for (const k in tgt) tgt[k] = 0;
       } else if (!isPtrActive(performance.now())) {
@@ -636,7 +802,7 @@
       }
       if (over !== wasOver) {
         expr.syncMouth();
-        if (over && state === "idle") {
+        if (over && state === "idle" && !dizzy && !patting) {
           const now = performance.now();
           if (now - lastHoverBubble > 3500) {
             lastHoverBubble = now;
@@ -737,7 +903,7 @@
         if (!reduce) el.classList.add("m-idle");
         scheduleWander(2200 + Math.random() * 1400);
         greetTimer = setTimeout(() => {
-          if (visible && !document.hidden && state === "idle") {
+          if (visible && !document.hidden && state === "idle" && !dizzy && !patting) {
             expr.playWave(1600, 0);
             bubble.say(bubble.pick(pageCopy.greet, "g"), { ms: 3400, prio: 0 });
           }
@@ -770,11 +936,61 @@
       if (e.pointerType === "touch") return;
       lastPtrTime = performance.now();
       ptr = [e.clientX, e.clientY];
+      if (ready && state === "idle" && !dizzy) {
+        const r = layout.getRect();
+        if (e.buttons !== 0 || el.classList.contains("m-bounce")) {
+          if (patting) endPat(true);
+          else resetPatTrack();
+        } else if (r.width > 0 && inPatZone(e.clientX, e.clientY, r)) {
+          const [hx0, , hx1] = layout.getGeom().HIT[0];
+          const headCx = r.left + ((hx0 + hx1) * 0.5) * r.width;
+          const headW = Math.max(1, (hx1 - hx0) * r.width);
+          patRubBias = clamp((e.clientX - headCx) / (headW * 0.45), -1, 1);
+
+          if (patLastX !== null) {
+            const dx = e.clientX - patLastX, dy = e.clientY - patLastY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0.5 && dist < r.width * 1.5) {
+              patTravel += dist;
+              if (Math.abs(dx) >= 1.5) {
+                const dir = dx > 0 ? 1 : -1;
+                if (patDir === 0 || dir === patDir) {
+                  patDir = dir;
+                  patSegDist += Math.abs(dx);
+                } else if (patSegDist >= r.width * PAT_STEP_MIN) {
+                  patReversals++;
+                  patDir = dir;
+                  patSegDist = Math.abs(dx);
+                }
+              }
+            }
+          }
+          patLastX = e.clientX;
+          patLastY = e.clientY;
+          clearTimeout(patDecayTimer);
+          patDecayTimer = setTimeout(resetPatTrack, PAT_DECAY_MS);
+
+          if (!patting && ((patReversals >= PAT_REVERSALS && patTravel >= r.width * PAT_MIN_TRAVEL) || patTravel >= r.width * PAT_CIRCULAR_TRAVEL)) {
+            startPat();
+          }
+          if (patting) {
+            clearTimeout(patEndTimer);
+            patEndTimer = setTimeout(() => endPat(true), PAT_IDLE_END_MS);
+          }
+        } else {
+          resetPatTrack();
+          if (patting) {
+            clearTimeout(patEndTimer);
+            patEndTimer = setTimeout(() => endPat(true), PAT_LEAVE_END_MS);
+          }
+        }
+      }
       if (state === "idle") wake();
     };
     const onWinMouseOut = (e) => {
       if (!e.relatedTarget) {
         ptr = null;
+        endPat(true);
         scheduleWander(600 + Math.random() * 800);
         if (state === "idle") wake();
       }
@@ -795,6 +1011,9 @@
       },
       onStartHold() {
         if (state === "held" || state === "flung" || state === "dismissed") return;
+        endPat(false);
+        clearDizzy(false);
+        hitTimes.length = 0;
         state = "held";
         el.classList.remove("m-bounce", "m-land", "m-wave");
         el.classList.add("is-held");
@@ -813,13 +1032,32 @@
       onTap() {
         if (state !== "idle") return;
         addHit();
-        expr.onTap();
-        bubble.say(bubble.pickOrCount(HURT, "c"), { ms: 2000, prio: 2, hurt: true });
+        endPat(false);
         if (!reduce) {
           el.classList.remove("m-bounce", "m-land");
           void rig.getBoundingClientRect();
           el.classList.add("m-bounce");
         }
+        if (dizzy) {
+          clearTimeout(dizzyTimer);
+          dizzyTimer = setTimeout(() => clearDizzy(true), DIZZY_EXTEND_MS);
+          d.pose = "startled";
+          d.eyes = "dizzy";
+          d.mouth = "dizzy";
+          if (Math.random() < 0.5) {
+            bubble.say(bubble.pick(DIZZY, "dizzy"), { ms: 3000, prio: 3, hurt: true });
+          }
+          return;
+        }
+        const now = performance.now();
+        hitTimes.push(now);
+        while (hitTimes.length && now - hitTimes[0] > DIZZY_WINDOW_MS) hitTimes.shift();
+        if (hitTimes.length >= DIZZY_HITS) {
+          startDizzy();
+          return;
+        }
+        expr.onTap();
+        bubble.say(bubble.pickOrCount(HURT, "c"), { ms: 2000, prio: 2, hurt: true });
       },
       onRelease({ rvx, rvy, speed }) {
         el.classList.remove("is-held");
@@ -905,6 +1143,9 @@
       raf = 0;
       clearTimeout(wanderTimer);
       clearTimeout(greetTimer);
+      clearTimeout(dizzyTimer);
+      clearTimeout(patEndTimer);
+      clearTimeout(patDecayTimer);
       atlasLoader.stop();
       bubble.stop();
       expr.stop();
