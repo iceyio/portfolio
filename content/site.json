@@ -1,12 +1,11 @@
 {
   "name": "Immanuel Isaiah Peligrino",
-  "role": "Full-Stack & AI Engineer",
+  "role": "Software Engineer",
   "url": "https://immanuelisaiah.dev",
-  "description": "I'm a Full-Stack and AI Engineer based in the Philippines. I build websites, mobile apps and software systems.",
-  "tagline": "I'm a Full-Stack and AI Engineer based in the Philippines. I build websites, mobile apps and software systems.",
-  "bio": "I'm currently studying for a Bachelor of Science in Information Technology. I build something new every day and love turning my ideas into reality.",
+  "description": "I'm a Software Engineer based in the Philippines. I build websites, mobile apps and software systems.",
+  "tagline": "I'm a Software Engineer based in the Philippines. I build web & mobile apps, software systems and developer tools.",
+  "bio": "I'm currently studying for a Bachelor of Science in Information Technology. My tech stack is mostly TypeScript, Java, Go, Rust, PostgreSQL, Redis and Docker.",
   "email": "mail@immanuelisaiah.dev",
   "github": "https://github.com/iceyio",
-  "twitter": "https://x.com/icey_io",
   "githubUser": "iceyio"
 }

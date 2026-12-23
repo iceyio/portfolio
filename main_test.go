@@ -89,7 +89,6 @@ func TestRoutes(t *testing.T) {
 		{"/", `class="socials enter"`, 200},
 		{"/", "in-site", 200},
 		{"/", "https://github.com/iceyio", 200},
-		{"/", "https://x.com/icey_io", 200},
 		{"/", `<p class="project-tech">Rust, Iced, Linux</p>`, 200},
 		{"/", `hx-get="/commits"`, 200},
 		{"/", `hx-get="/contributions"`, 200},
@@ -1146,10 +1145,9 @@ func TestSEOFilesAndHead(t *testing.T) {
 
 	_, home, _ := get("/")
 	for _, want := range []string{
-		"<title>Immanuel Isaiah Peligrino - Full-Stack &amp; AI Engineer</title>",
+		"<title>Immanuel Isaiah Peligrino - Software Engineer</title>",
 		`<link rel="canonical" href="` + site.URL + `/">`,
 		`<meta property="og:image" content="` + site.URL + `/static/og.jpg?v=`,
-		`<meta name="twitter:creator" content="@icey_io">`,
 		`<link rel="manifest" href="/site.webmanifest">`,
 		`href="mailto:` + site.Email + `"`,
 		`type="application/rss+xml"`,
