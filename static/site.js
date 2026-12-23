@@ -3,16 +3,6 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lite = reduce || root.classList.contains("lite");
 const saveData = root.classList.contains("save-data");
 
-// Stop skeleton shimmer on card images once loaded (or errored).
-for (const img of document.querySelectorAll(".card-media")) {
-  const done = () => img.classList.add("is-loaded");
-  if (img.complete) done();
-  else {
-    img.addEventListener("load", done, { once: true });
-    img.addEventListener("error", done, { once: true });
-  }
-}
-
 // Keep scroll anchored on footer/lower sections if async HTMX fragments above change height.
 document.body.addEventListener("htmx:beforeSwap", (e) => {
   const el = e.detail && e.detail.target;

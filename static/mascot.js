@@ -8,6 +8,10 @@
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+  // Decoding and animating the mascot during the page fade drops frames on slow devices, so both wait for it to end.
+  const entranceDone = Promise.allSettled(
+    document.getAnimations().filter((a) => /^(enter|enter-nav|fade-in)$/.test(a.animationName)).map((a) => a.finished));
+
   const PAGES = {
     home: {
       greet: ["Hey! Welcome 👋", "Hi there! Scroll around~"],
@@ -293,8 +297,8 @@
       } else {
         const hydrate = () => {
           if (stopped) return;
-          // The 1024px atlas is already sharp at phone/tablet mascot sizes (max 165px) and decodes 4x faster.
-          const small = root.classList.contains("low-net") || matchMedia("(max-width: 768px)").matches;
+          // The 1024px atlas is already sharp up to 2x screens and decodes 4x faster. Keep in step with templates/mascot.html.
+          const small = root.classList.contains("low-net") || matchMedia("(max-width: 768px), (max-resolution: 2dppx)").matches;
           const src = (small && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
           atlas.addEventListener("load", finishReady, { once: true });
           atlas.addEventListener("error", finishError, { once: true });
@@ -302,8 +306,11 @@
           atlas.setAttributeNS("http://www.w3.org/1999/xlink", "href", src);
           fallbackId = setTimeout(finishReady, 1200);
         };
-        if ("requestIdleCallback" in window) idleId = requestIdleCallback(hydrate, { timeout: 600 });
-        else delayId = setTimeout(hydrate, 150);
+        entranceDone.then(() => {
+          if (stopped) return;
+          if ("requestIdleCallback" in window) idleId = requestIdleCallback(hydrate, { timeout: 600 });
+          else delayId = setTimeout(hydrate, 150);
+        });
       }
     } else {
       onReady();
@@ -725,14 +732,17 @@
       syncHits("GET");
       layout.measureBase();
       el.classList.remove("is-loading");
-      if (!reduce) el.classList.add("m-idle");
-      scheduleWander(2200 + Math.random() * 1400);
-      greetTimer = setTimeout(() => {
-        if (visible && !document.hidden && state === "idle") {
-          expr.playWave(1600, 0);
-          bubble.say(bubble.pick(pageCopy.greet, "g"), { ms: 3400, prio: 0 });
-        }
-      }, 600);
+      entranceDone.then(() => {
+        if (state === "dismissed") return;
+        if (!reduce) el.classList.add("m-idle");
+        scheduleWander(2200 + Math.random() * 1400);
+        greetTimer = setTimeout(() => {
+          if (visible && !document.hidden && state === "idle") {
+            expr.playWave(1600, 0);
+            bubble.say(bubble.pick(pageCopy.greet, "g"), { ms: 3400, prio: 0 });
+          }
+        }, 600);
+      });
     }, dismiss);
 
     let secIO = null;

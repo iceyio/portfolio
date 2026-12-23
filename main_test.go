@@ -105,7 +105,9 @@ func TestRoutes(t *testing.T) {
 		{"/projects", "SummarizeAI", 200},
 		{"/projects", "IRC over SSH", 200},
 		{"/projects", "Keystone", 200},
-		{"/projects", `data-view="list"`, 200},
+		{"/projects", `title="List" aria-pressed="true"`, 200},
+		{"/projects", `<div class="projects">`, 200},
+		{"/blog", `intro--wide`, 200},
 		{"/projects", `<article class="project">`, 200},
 		{"/blog", "Knowledge Graph vs Grep vs Embeddings", 200},
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "The short answer", 200},
@@ -760,6 +762,7 @@ func TestCompressionAndCaching(t *testing.T) {
 		"/static/hero.webp?v=",
 		"/static/hero.avif?v=",
 		"/static/hero-sm.avif?v=",
+		"/static/hero-sm.webp?v=",
 	} {
 		if !strings.Contains(string(cssPlain), heroURL) {
 			t.Errorf("style.css should fingerprint %s", heroURL)
@@ -773,8 +776,8 @@ func TestCompressionAndCaching(t *testing.T) {
 		!strings.Contains(string(cssPlain), ".in-site .mascot { transition: none; }") {
 		t.Errorf("style.css missing .in-site transition overrides")
 	}
-	if !strings.Contains(string(cssPlain), "@keyframes shimmer") || !strings.Contains(string(cssPlain), "color: transparent; font-size: 0;") {
-		t.Errorf("style.css missing skeleton shimmer or hidden alt-text styles")
+	if strings.Contains(string(cssPlain), "shimmer 1") || !strings.Contains(string(cssPlain), "color: transparent; font-size: 0;") {
+		t.Errorf("style.css should have a still image placeholder and hidden alt-text styles")
 	}
 	if !strings.Contains(string(cssPlain), "-webkit-tap-highlight-color: transparent") {
 		t.Errorf("style.css missing -webkit-tap-highlight-color: transparent for mobile mascot")
@@ -1381,5 +1384,19 @@ func TestPostNav(t *testing.T) {
 				t.Errorf("%s: %s should link to %s", slug, rel, want[i])
 			}
 		}
+	}
+}
+
+func TestProjectsNewestFirst(t *testing.T) {
+	s := Site{Projects: []Project{{Title: "a", Dates: "Dec 2026"}, {Title: "b", Dates: "Mar 2024"}, {Title: "undated"}, {Title: "c", Dates: "Dec 2026"}, {Title: "d", Dates: "Jul 2025"}}}
+	var got []string
+	for _, p := range s.Newest() {
+		got = append(got, p.Title)
+	}
+	if want := "a c d b undated"; strings.Join(got, " ") != want {
+		t.Errorf("Newest() = %v, want %s", got, want)
+	}
+	if s.Projects[1].Title != "b" {
+		t.Error("Newest() must not reorder Projects")
 	}
 }

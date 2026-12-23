@@ -46,15 +46,18 @@ p { margin: 0; }
 .hero-bg::after {
   content: ""; position: absolute; inset: 0;
   background-position: center top; background-size: cover;
-  background-image: url(/static/hero-hd.webp);
-  background-image: image-set(url(/static/hero-hd.avif) type("image/avif"), url(/static/hero-hd.webp) type("image/webp"));
-}
-.low-net .hero-bg::after {
   background-image: url(/static/hero.webp);
   background-image: image-set(url(/static/hero.avif) type("image/avif"), url(/static/hero.webp) type("image/webp"));
 }
+/* The 2560px copy is slow to decode, so only large or high-density screens get it. */
+@media (min-width: 1921px), (min-width: 769px) and (min-resolution: 1.5dppx) {
+  html:not(.low-net) .hero-bg::after {
+    background-image: url(/static/hero-hd.webp);
+    background-image: image-set(url(/static/hero-hd.avif) type("image/avif"), url(/static/hero-hd.webp) type("image/webp"));
+  }
+}
 @media (max-width: 768px) {
-  .low-net .hero-bg::after {
+  .hero-bg::after {
     background-image: url(/static/hero-sm.webp);
     background-image: image-set(url(/static/hero-sm.avif) type("image/avif"), url(/static/hero-sm.webp) type("image/webp"));
   }
@@ -179,7 +182,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 #projects .project:first-child p:not(.project-tech) { font-size: 15px; }
 #projects .project:first-child :is(time, .project-tech) { text-align: right; }
 
-/* Projects page */
+/* Projects and blog pages */
 .page-sub .wide { --max: 860px; }
 /* List view: screenshots sit on the right, so titles line up with the projects that have none. */
 .page-sub .projects:not(.projects--grid) .project-shot { order: 1; }
@@ -220,13 +223,9 @@ a.project:hover .card-media { transform: scale(1.03); }
 .card-media {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; z-index: 0;
   color: transparent; font-size: 0;
-  background: linear-gradient(110deg, rgba(255, 255, 255, .04) 25%, rgba(255, 255, 255, .11) 50%, rgba(255, 255, 255, .04) 75%);
-  background-size: 200% 100%;
+  background: rgba(255, 255, 255, .06); /* still placeholder: a shimmer repaints every frame, even off screen */
   transition: transform .5s cubic-bezier(.22, 1, .36, 1), filter .35s ease;
 }
-.card-media:not(.is-loaded) { animation: shimmer 1.4s ease-in-out infinite; }
-.card-media.is-loaded { background: rgba(255, 255, 255, .04); animation: none; }
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 .timeline { position: relative; margin: 18px 0 0 24px; text-align: left; border-left: 1px solid var(--line); }
 .timeline li { position: relative; display: flex; gap: 16px; padding: 0 0 32px 0; margin-left: -24px; }
@@ -599,8 +598,7 @@ a.project:hover .card-media { transform: scale(1.03); }
   background: rgba(10, 14, 24, .78);
 }
 .lite .dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16, 18, 24, .92); }
-.lite .enter, .lite .hero-bg, .lite .scroll-cue svg, .lite .card-media:not(.is-loaded) { animation: none !important; }
-.lite .card-media:not(.is-loaded) { background: rgba(255, 255, 255, .06); }
+.lite .enter, .lite .hero-bg, .lite .scroll-cue svg { animation: none !important; }
 .lite a.project:hover .card-media { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -608,7 +606,6 @@ a.project:hover .card-media { transform: scale(1.03); }
   .dock a, .dock a::before, .dock a::after, .project-shot, .card-media, .view-toggle button, .social-link, .cta, .scroll-cue, .field-hint { transition: none; }
   a.project:hover .card-media, .social-link:hover { transform: none; }
   .enter, .in-site .enter, .hero-bg, .scroll-cue svg { animation: none; }
-  .card-media:not(.is-loaded) { animation: none; background: rgba(255, 255, 255, .06); }
   .m-wave .m-rig, .m-land *, .m-bounce *, .is-held .m-body-dangle { animation: none !important; }
   .m-bubble { transition: opacity .15s ease; transform: none; animation: none !important; }
 }

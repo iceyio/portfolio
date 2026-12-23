@@ -11,6 +11,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -61,6 +62,17 @@ type Site struct {
 	GitHubUser  string    `json:"githubUser"`
 	Projects    []Project `json:"-"`
 	Posts       []Post    `json:"-"`
+}
+
+// Newest returns every project in one run, newest first. Projects itself keeps the ones with screenshots first.
+func (s Site) Newest() []Project {
+	when := func(p Project) time.Time {
+		t, _ := time.Parse("Jan 2006", p.Dates) // no date sorts last
+		return t
+	}
+	all := slices.Clone(s.Projects)
+	slices.SortStableFunc(all, func(a, b Project) int { return when(b).Compare(when(a)) })
+	return all
 }
 
 var (

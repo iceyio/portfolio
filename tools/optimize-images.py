@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate HD (normal networks) + compact (low networks) hero assets and 400w project thumbnails."""
+"""Generate hero assets (HD for large or high-density screens, smaller for the rest) and 400w project thumbnails."""
 import glob
 import os
 import subprocess
@@ -32,21 +32,24 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         hd_16 = os.path.join(tmp, "hero-hd-16.png")
+        mid_16 = os.path.join(tmp, "hero-16.png")
         sm_16 = os.path.join(tmp, "hero-sm-16.png")
+        contrast = ("-sigmoidal-contrast", "2.5,45%")  # same on every size, so the color does not depend on the screen
 
-        # HD tier (2560x1467 enhanced 16-bit master for normal/fast networks)
-        magick(hero_master, "-depth", "16", "-filter", "Lanczos", "-resize", "2560x1467!", "-sigmoidal-contrast", "2.5,45%", hd_16)
+        # HD tier (2560x1467 from a 16-bit master)
+        magick(hero_master, "-depth", "16", "-filter", "Lanczos", "-resize", "2560x1467!", *contrast, hd_16)
 
         avifenc("-d", "10", "-y", "444", "-q", "96", "--speed", "4", hd_16, hero_hd_avif)
         magick(hd_16, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero_hd)
 
-        # Low-network tier (compact 1920x1100 / 1440x825)
-        magick(hero_master, "-depth", "16", "-resize", "1440x825!", sm_16)
+        # Smaller tiers (1920x1100 / 1440x825)
+        magick(hero_master, "-depth", "16", *contrast, mid_16)
+        magick(hero_master, "-depth", "16", "-resize", "1440x825!", *contrast, sm_16)
 
-        avifenc("-d", "10", "-y", "444", "-q", "94", "--speed", "4", hero_master, hero_avif)
+        avifenc("-d", "10", "-y", "444", "-q", "94", "--speed", "4", mid_16, hero_avif)
         avifenc("-d", "10", "-y", "444", "-q", "94", "--speed", "4", sm_16, hero_sm_avif)
 
-        magick(hero_master, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero)
+        magick(mid_16, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero)
         magick(sm_16, "-depth", "8", "-define", "webp:lossless=true", "-define", "webp:method=6", hero_sm)
 
     # Project 400w thumbnails
