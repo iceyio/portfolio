@@ -115,6 +115,8 @@ func TestRoutes(t *testing.T) {
 		{"/blog", "Backend Concepts I Wish I Knew Earlier", 200},
 		{"/blog/backend-concepts-i-wish-i-knew", "What to check first", 200},
 		{"/blog/backend-concepts-i-wish-i-knew", `class="chroma"`, 200},
+		{"/blog", "Trying Blood, the New Language From the OpenCode Team", 200},
+		{"/blog/blood-programming-language", "Functions say what they touch", 200},
 		{"/blog/nope", "", 404},
 		{"/blog/..%2fmain.go", "", 404},
 		{"/commits", "Fix the thing</a>", 200},
