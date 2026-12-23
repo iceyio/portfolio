@@ -3,6 +3,7 @@
     "title": "Ryzen Power Manager",
     "dates": "Dec 2026",
     "summary": "Power, thermal, and CPU tuning for AMD Ryzen APUs on Linux.",
+    "tech": ["Rust", "Iced", "Linux"],
     "image": "/static/projects/ryzen-power-manager.webp",
     "url": "https://github.com/iceyio/ryzen-power-manager"
   },
@@ -10,6 +11,7 @@
     "title": "Portfolio",
     "dates": "Dec 2026",
     "summary": "This site: Go and htmx, self-hosted with Docker, Caddy, and GitHub Actions.",
+    "tech": ["Go", "HTMX", "Docker", "Caddy"],
     "image": "/static/projects/portfolio.webp",
     "url": "https://github.com/iceyio/portfolio"
   },
@@ -17,6 +19,7 @@
     "title": "Kausap",
     "dates": "Nov 2026",
     "summary": "Multi-workspace Messenger AI chatbot platform with RAG and team inbox.",
+    "tech": ["TypeScript", "React", "Express", "PostgreSQL", "Redis"],
     "image": "/static/projects/kausap.webp",
     "url": "https://github.com/iceyio/ai-social-media-messaging-platform"
   },
@@ -24,6 +27,7 @@
     "title": "Boss Mike Storefront",
     "dates": "Oct 2026",
     "summary": "Public retail and wholesale e-commerce storefront for Boss Mike Meat Trading.",
+    "tech": ["TypeScript", "React", "Spring Boot", "Tailwind CSS"],
     "image": "/static/projects/bossmike-customer.webp",
     "url": "https://boss-mike-meat-trading.com"
   },
@@ -31,12 +35,14 @@
     "title": "Boss Mike Meat Trading",
     "dates": "Oct 2026",
     "summary": "Internal operations, inventory, and sales admin dashboard for a client.",
+    "tech": ["TypeScript", "React", "Spring Boot", "PostgreSQL"],
     "image": "/static/projects/bossmike-admin.webp"
   },
   {
     "title": "Spiral SMP Essentials",
     "dates": "Jul 2026",
     "summary": "Vanilla-friendly Minecraft SMP utilities plugin for Paper, Purpur, and Folia.",
+    "tech": ["Java", "Paper API", "Gradle"],
     "image": "/static/projects/spiral-smp-essentials.webp",
     "url": "https://modrinth.com/plugin/spiral-smp-essentials"
   },
@@ -44,6 +50,7 @@
     "title": "FlipIT",
     "dates": "Mar 2026",
     "summary": "Flashcard study and reviewer application for organizing decks.",
+    "tech": ["Java", "Swing", "MySQL"],
     "image": "/static/projects/flipit.webp",
     "url": "https://github.com/iceyio/FlipIT"
   },
@@ -51,6 +58,7 @@
     "title": "Who's That Pokémon?",
     "dates": "Mar 2026",
     "summary": "Interactive Pokémon guessing web game powered by PokéAPI.",
+    "tech": ["PHP", "JavaScript", "PokéAPI"],
     "image": "/static/projects/whos-that-pokemon.webp",
     "url": "https://github.com/iceyio/whos-that-pokemon"
   },
@@ -58,6 +66,7 @@
     "title": "Fishing Away",
     "dates": "Nov 2025",
     "summary": "2D pixel-art fishing game built with Java and libGDX.",
+    "tech": ["Java", "libGDX", "Box2D"],
     "image": "/static/projects/fishing-away.webp",
     "url": "https://github.com/iceyio/Fishing_Away"
   },
@@ -65,6 +74,7 @@
     "title": "Fruit Catcher",
     "dates": "Nov 2025",
     "summary": "Arcade fruit-catching mini-game built with Java and libGDX.",
+    "tech": ["Java", "libGDX"],
     "image": "/static/projects/fruit-catcher.webp",
     "url": "https://github.com/iceyio/fruit-catcher"
   },
@@ -72,6 +82,7 @@
     "title": "Terminal Launcher",
     "dates": "Oct 2024",
     "summary": "Command-line Android app launcher with built-in utilities and Gemini AI.",
+    "tech": ["Flutter", "Dart", "Gemini"],
     "image": "/static/projects/terminal-launcher.webp",
     "url": "https://github.com/iceyio/Terminal-Launcher"
   },
@@ -79,6 +90,7 @@
     "title": "SummarizeAI",
     "dates": "Oct 2024",
     "summary": "Flutter app to summarize text, camera captures, images, and files.",
+    "tech": ["Flutter", "Dart", "ML Kit", "Gemini"],
     "image": "/static/projects/summarizeai.webp",
     "url": "https://github.com/iceyio/summarizeai"
   },
@@ -86,6 +98,7 @@
     "title": "Discord Self AI Chatbot",
     "dates": "May 2024",
     "summary": "Turn a Discord user or bot account into a Gemini-powered AI chatbot.",
+    "tech": ["Python", "LangChain", "Gemini"],
     "image": "/static/projects/discord-self-ai-chatbot.webp",
     "url": "https://github.com/iceyio/Discord-Self-AI-Chatbot"
   },
@@ -93,6 +106,7 @@
     "title": "TempleOS VS Code Theme",
     "dates": "Apr 2024",
     "summary": "Retro TempleOS-inspired color theme for Visual Studio Code (1,000+ installs).",
+    "tech": ["VS Code"],
     "image": "/static/projects/templeos-vscode-theme.webp",
     "url": "https://marketplace.visualstudio.com/items?itemName=Isaiahdev.templeos-theme"
   },
@@ -100,6 +114,7 @@
     "title": "Library Management System",
     "dates": "Mar 2024",
     "summary": "Desktop library catalog and borrowing system built with Java Swing.",
+    "tech": ["Java", "Swing", "Gradle"],
     "image": "/static/projects/library-management-system.webp",
     "url": "https://github.com/iceyio/library-management-system"
   },
@@ -107,54 +122,63 @@
     "title": "Docker Networking Lab",
     "dates": "Dec 2026",
     "summary": "Container-based network labs with FRRouting (BGP, OSPF, BFD) and VLANs.",
+    "tech": ["Docker", "FRRouting", "Bash"],
     "url": "https://github.com/iceyio/docker-networking-lab"
   },
   {
     "title": "IRC over SSH",
     "dates": "Dec 2026",
     "summary": "Self-hosted IRC server and terminal client in Go with SSH tunnel support.",
+    "tech": ["Go", "Bubble Tea", "SSH"],
     "url": "https://github.com/iceyio/irc-over-ssh"
   },
   {
     "title": "Linux Malware Analysis Toolkit",
     "dates": "Dec 2026",
     "summary": "CLI toolkit for static, dynamic, and forensic analysis of Linux ELF binaries.",
+    "tech": ["Python", "Click", "Pydantic"],
     "url": "https://github.com/iceyio/linux-malware-analysis-toolkit"
   },
   {
     "title": "PH Compliance Scanner",
     "dates": "Dec 2026",
     "summary": "AI agent skill & CLI for Philippine Data Privacy Act (RA 10173) audits.",
+    "tech": ["Python", "AI Agents"],
     "url": "https://github.com/iceyio/ph-compliance-scanner"
   },
   {
     "title": "Market Trend Research Skill",
     "dates": "Dec 2026",
     "summary": "Multi-agent market research skill with verified sources and TAM/SAM/SOM math.",
+    "tech": ["Python", "AI Agents"],
     "url": "https://github.com/iceyio/market-trend-research-skill"
   },
   {
     "title": "Docker Minecraft Geyser",
     "dates": "Jul 2026",
     "summary": "Cross-platform Minecraft server stack with PaperMC, Geyser, and Floodgate.",
+    "tech": ["Docker", "Bash", "PaperMC"],
     "url": "https://github.com/iceyio/docker-minecraft-geyser-server"
   },
   {
     "title": "Keystone",
     "dates": "Sep 2025",
     "summary": "Update and maintenance CLI for Arch-based Linux distros.",
+    "tech": ["Bash", "Linux"],
     "url": "https://github.com/iceyio/keystone"
   },
   {
     "title": "Linux Shell",
     "dates": "Mar 2025",
     "summary": "Unix shell in C++ with parsing, process creation, signals, and built-ins.",
+    "tech": ["C++", "CMake", "Linux"],
     "url": "https://github.com/iceyio/linux-shell"
   },
   {
     "title": "Reviewer",
     "dates": "Nov 2024",
     "summary": "Extracts and summarizes PDF and PowerPoint slides using LangChain and Gemini.",
+    "tech": ["Python", "LangChain", "Gemini"],
     "url": "https://github.com/iceyio/Reviewer"
   }
 ]

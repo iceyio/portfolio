@@ -17,17 +17,13 @@
       greet: ["Here's everything I built!", "Pick a project to explore~"],
       hover: ["Built from scratch!", "Which one's your favorite?", "Lots of late-night coding here~", "Click a card link to check it out!"],
     },
-    skills: {
-      greet: ["Tools of the trade!", "Always learning more~"],
-      hover: ["From Rust to React!", "Full-stack + AI + Linux~", "Click or drag me!"],
-    },
     blog: {
       greet: ["Notes & dev thoughts!", "Grab a coffee and read~"],
       hover: ["Pick a post to read!", "Fresh dev notes here~", "Short reads, no fluff!", "Click or drag me!"],
     },
   };
   const path = location.pathname;
-  const pageKey = path === "/projects" ? "projects" : path === "/skills" ? "skills" : path === "/blog" ? "blog" : "home";
+  const pageKey = path === "/projects" ? "projects" : path === "/blog" ? "blog" : "home";
   const pageCopy = PAGES[pageKey];
   const HURT = ["Ow!! Hey!", "Watch the glasses! > <", "Bonk! That hurt!", "Ouch, easy there!", "Oof! > <"];
   const HIT_COUNT = [
@@ -41,7 +37,6 @@
   const FLING = ["Waaaaah!! See ya—", "Okay okay, I'll leave!!", "Wheeeeee—!", "Team Rocket blasting off—"];
   const SECTIONS = [
     ["#projects", "Ooh, check these out!"],
-    ["#skills", "Tools I build with daily~"],
     ["#commits", "Fresh off GitHub!"],
     ["#contact", "Say hi anytime!"],
   ];

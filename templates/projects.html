@@ -1,12 +1,42 @@
 {{template "top" .}}
+    {{$sizes := "(max-width: 680px) calc(100vw - 48px), 310px"}}
     <section class="intro intro--wide wide">
       <h1 class="enter" style="--i:0">Projects</h1>
+      <div class="view-toggle enter" style="--i:0" role="group" aria-label="Project view" hidden>
+        <button type="button" data-view="grid" aria-label="Grid" title="Grid" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+        <button type="button" data-view="list" aria-label="List" title="List" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6h17M3.5 12h17M3.5 18h17"/></svg></button>
+      </div>
     </section>
     <section class="wide enter" style="--i:1">
-      <div class="cards">{{range $i, $p := .Projects}}{{if $p.Image}}{{template "card" (card $p $.Lite (lt $i 6))}}{{end}}{{end}}</div>
+      <div class="projects projects--grid">{{range $i, $p := .Projects}}{{if $p.Image}}{{template "project" (card $p $.Lite (lt $i 6) $sizes)}}{{end}}{{end}}</div>
     </section>
-    <section class="wide enter" style="--i:2">
+    <section id="cli" class="wide enter" style="--i:2">
       <h2>CLI &amp; systems</h2>
-      <div class="cards">{{range .Projects}}{{if not .Image}}{{template "card" (card . true)}}{{end}}{{end}}</div>
+      <div class="projects projects--grid">{{range .Projects}}{{if not .Image}}{{template "project" (card . true false $sizes)}}{{end}}{{end}}</div>
     </section>
+    <script>
+    // Inline so a saved list view is in place before the first paint. The list is one run, newest first.
+    (() => {
+      const toggle = document.querySelector(".view-toggle"), cli = document.querySelector("#cli");
+      const [main, text] = document.querySelectorAll(".projects");
+      const all = [...document.querySelectorAll(".project")];
+      const when = (p) => Date.parse("1 " + p.querySelector("time")?.textContent) || 0;
+      const byDate = [...all].sort((a, b) => when(b) - when(a));
+      const show = (view) => {
+        const list = view === "list";
+        for (const p of list ? byDate : all) (list || p.querySelector("img") ? main : text).append(p);
+        main.classList.toggle("projects--grid", !list);
+        cli.hidden = list;
+        for (const b of toggle.children) b.setAttribute("aria-pressed", String(b.dataset.view === view));
+      };
+      toggle.hidden = false;
+      try { if (localStorage.getItem("projects-view") === "list") show("list"); } catch {}
+      toggle.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        show(b.dataset.view);
+        try { localStorage.setItem("projects-view", b.dataset.view); } catch {}
+      });
+    })();
+    </script>
 {{template "bottom" .}}

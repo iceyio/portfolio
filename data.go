@@ -24,19 +24,14 @@ import (
 // Everything shown on the site is loaded from content/ (JSON + Markdown posts).
 
 type Project struct {
-	Title   string `json:"title"`
-	Dates   string `json:"dates"`
-	Summary string `json:"summary"`
-	Image   string `json:"image,omitempty"`
-	URL     string `json:"url,omitempty"`
-	ImgW    int    `json:"-"`
-	ImgH    int    `json:"-"`
-}
-
-type SkillGroup struct {
-	Category string   `json:"category"`
-	Featured []string `json:"featured"`
-	Items    []string `json:"items"`
+	Title   string   `json:"title"`
+	Dates   string   `json:"dates"`
+	Summary string   `json:"summary"`
+	Tech    []string `json:"tech"`
+	Image   string   `json:"image,omitempty"`
+	URL     string   `json:"url,omitempty"`
+	ImgW    int      `json:"-"`
+	ImgH    int      `json:"-"`
 }
 
 // Post is one blog post loaded from content/posts/<Slug>.md.
@@ -53,20 +48,19 @@ type Post struct {
 }
 
 type Site struct {
-	Name        string       `json:"name"`
-	Role        string       `json:"role"`
-	URL         string       `json:"url"`         // canonical origin, no trailing slash
-	Description string       `json:"description"` // meta description, kept under ~155 chars
-	Tagline     string       `json:"tagline"`
-	Bio         string       `json:"bio"`
-	Email       string       `json:"email"`
-	GitHub      string       `json:"github"`
-	LinkedIn    string       `json:"linkedin"`
-	Twitter     string       `json:"twitter"`
-	GitHubUser  string       `json:"githubUser"`
-	Projects    []Project    `json:"-"`
-	Skills      []SkillGroup `json:"-"`
-	Posts       []Post       `json:"-"`
+	Name        string    `json:"name"`
+	Role        string    `json:"role"`
+	URL         string    `json:"url"`         // canonical origin, no trailing slash
+	Description string    `json:"description"` // meta description, kept under ~155 chars
+	Tagline     string    `json:"tagline"`
+	Bio         string    `json:"bio"`
+	Email       string    `json:"email"`
+	GitHub      string    `json:"github"`
+	LinkedIn    string    `json:"linkedin"`
+	Twitter     string    `json:"twitter"`
+	GitHubUser  string    `json:"githubUser"`
+	Projects    []Project `json:"-"`
+	Posts       []Post    `json:"-"`
 }
 
 var (
@@ -93,9 +87,6 @@ func loadSite(fsys fs.FS) (Site, error) {
 	}
 	s.URL = strings.TrimSuffix(s.URL, "/")
 	if err := decodeJSONFile(fsys, "content/projects.json", &s.Projects); err != nil {
-		return Site{}, err
-	}
-	if err := decodeJSONFile(fsys, "content/skills.json", &s.Skills); err != nil {
 		return Site{}, err
 	}
 

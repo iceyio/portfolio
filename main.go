@@ -39,6 +39,7 @@ type projectCard struct {
 	Project
 	Lite  bool
 	Eager bool
+	Sizes string // img sizes value: how wide the screenshot shows
 }
 
 func loadRigCSS(fsys fs.FS) template.CSS {
@@ -57,8 +58,9 @@ func templateFuncs(asset, thumb func(string) string) template.FuncMap {
 		"abs":       absURL,
 		"xhandle":   xHandle,
 		"turnstile": turnstileSiteKey,
-		"card": func(p Project, lite bool, eager ...bool) projectCard {
-			return projectCard{Project: p, Lite: lite, Eager: len(eager) > 0 && eager[0]}
+		"join":      strings.Join,
+		"card": func(p Project, lite, eager bool, sizes string) projectCard {
+			return projectCard{Project: p, Lite: lite, Eager: eager, Sizes: sizes}
 		},
 	}
 }
@@ -98,9 +100,8 @@ func newMux() http.Handler {
 	mux.HandleFunc("GET /projects", func(w http.ResponseWriter, r *http.Request) {
 		pages.serve(w, r, "/projects")
 	})
-	mux.HandleFunc("GET /skills", func(w http.ResponseWriter, r *http.Request) {
-		pages.serve(w, r, "/skills")
-	})
+	// The tech stack page is gone; each project lists its own. Old links land on the projects.
+	mux.Handle("GET /skills", http.RedirectHandler("/projects", http.StatusMovedPermanently))
 	mux.HandleFunc("GET /blog", func(w http.ResponseWriter, r *http.Request) {
 		pages.serve(w, r, "/blog")
 	})

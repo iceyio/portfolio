@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"time"
 )
@@ -19,8 +20,6 @@ func pageDesc(route string) string {
 	switch route {
 	case "/projects":
 		return "Web, mobile, AI and desktop projects built by " + site.Name + ", with screenshots and links to the code or live app."
-	case "/skills":
-		return "Languages, frameworks and tools " + site.Name + " works with, from full-stack web and mobile to AI, DevOps and security."
 	case "/blog":
 		return "Posts by " + site.Name + " about building software, AI, and the things learned along the way."
 	}
@@ -73,8 +72,12 @@ func jsonLD(route string, p Post) any {
 		me := person()
 		me["description"] = site.Tagline
 		var knows []string
-		for _, g := range site.Skills {
-			knows = append(knows, g.Featured...)
+		for _, pr := range site.Projects {
+			for _, t := range pr.Tech {
+				if !slices.Contains(knows, t) {
+					knows = append(knows, t)
+				}
+			}
 		}
 		me["knowsAbout"] = knows
 		return map[string]any{
@@ -139,7 +142,7 @@ type sitemapURL struct {
 }
 
 func buildSitemap() []byte {
-	urls := []sitemapURL{{Loc: site.URL + "/"}, {Loc: site.URL + "/projects"}, {Loc: site.URL + "/skills"}, {Loc: site.URL + "/blog"}}
+	urls := []sitemapURL{{Loc: site.URL + "/"}, {Loc: site.URL + "/projects"}, {Loc: site.URL + "/blog"}}
 	for _, p := range site.Posts {
 		u := sitemapURL{Loc: site.URL + "/blog/" + p.Slug}
 		if !p.sortTime.IsZero() {
@@ -257,7 +260,6 @@ func buildLLMs() []byte {
 		fmt.Fprintf(&b, "- Email: [%s](mailto:%s)\n", site.Email, site.Email)
 	}
 	fmt.Fprintf(&b, "- [Projects](%s/projects): %s\n", site.URL, pageDesc("/projects"))
-	fmt.Fprintf(&b, "- [Tech Stack](%s/skills): %s\n", site.URL, pageDesc("/skills"))
 	fmt.Fprintf(&b, "- [Blog](%s/blog) ([RSS](%s/feed.xml))\n", site.URL, site.URL)
 
 	b.WriteString("\n## Projects\n\n")
@@ -270,12 +272,11 @@ func buildLLMs() []byte {
 		if p.Dates != "" {
 			fmt.Fprintf(&b, " (%s)", p.Dates)
 		}
-		fmt.Fprintf(&b, ": %s\n", p.Summary)
-	}
-
-	b.WriteString("\n## Tech Stack\n\n")
-	for _, g := range site.Skills {
-		fmt.Fprintf(&b, "- %s: %s\n", g.Category, strings.Join(g.Items, ", "))
+		fmt.Fprintf(&b, ": %s", p.Summary)
+		if len(p.Tech) > 0 {
+			fmt.Fprintf(&b, " Built with %s.", strings.Join(p.Tech, ", "))
+		}
+		b.WriteString("\n")
 	}
 
 	if len(site.Posts) > 0 {

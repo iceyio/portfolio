@@ -57,36 +57,33 @@
   </a>
 </section>
 
-<section id="projects" class="center wide enter" style="--i: 2">
+<section id="projects" class="wide enter" style="--i: 2">
   <h2 class="big">Check out my latest work</h2>
-  <div class="cards">
-    {{range $i, $p := .Projects}}{{if lt $i 6}}{{template "card" (card $p
-    $.Lite)}}{{end}}{{end}}
+  <div class="projects">
+    {{range $i, $p := .Projects}}{{if lt $i 6}}{{template "project" (card $p
+    $.Lite false (or (and (eq $i 0) "(max-width: 767px) calc(100vw - 48px),
+    788px") "189px"))}}{{end}}{{end}}
   </div>
   <div class="cards-bar">
     <a class="cta" href="/projects">All projects →</a>
   </div>
 </section>
 
-<section id="skills" class="enter" style="--i: 2">
+<section id="contributions" class="enter" style="--i: 2">
   <div class="sec-head">
-    <h2>Tech Stack</h2>
-    <a class="more" href="/skills">tech stack →</a>
+    <h2>Contributions</h2>
+    <a class="more" href="{{.GitHub}}" target="_blank" rel="noopener"
+      >github →</a
+    >
   </div>
-  <ul class="tags skills-summary">
-    {{range .Skills}}{{range .Featured}}
-    <li>{{.}}</li>
-    {{end}}{{end}}
-    <li class="tag-more"><a href="/skills">+ more</a></li>
-  </ul>
+  <div hx-get="/contributions" hx-trigger="load, retry" aria-live="polite">
+    <p class="empty is-loading">Loading contributions…</p>
+  </div>
 </section>
 
 <section id="commits" class="enter" style="--i: 2">
   <div class="sec-head">
     <h2>Recent commits</h2>
-    <a class="more" href="{{.GitHub}}" target="_blank" rel="noopener"
-      >github →</a
-    >
   </div>
   <ol
     class="timeline"
@@ -98,19 +95,10 @@
   </ol>
 </section>
 
-<section id="contributions" class="enter" style="--i: 2">
-  <div class="sec-head">
-    <h2>Contributions</h2>
-  </div>
-  <div hx-get="/contributions" hx-trigger="load, retry" aria-live="polite">
-    <p class="empty is-loading">Loading contributions…</p>
-  </div>
-</section>
-
 <section id="blog" class="enter" style="--i: 2">
   <div class="sec-head">
     <h2>Blog posts</h2>
-    <a class="more" href="/blog">all posts →</a>
+    <a class="more" href="/blog">view more →</a>
   </div>
   {{range $i, $p := .Posts}}{{if lt $i 3}}{{template "post-row"
   $p}}{{end}}{{end}}

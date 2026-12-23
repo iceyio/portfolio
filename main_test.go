@@ -85,16 +85,12 @@ func TestRoutes(t *testing.T) {
 		{"/projects", "https://modrinth.com/plugin/spiral-smp-essentials", 200},
 		{"/", "Boss Mike Storefront", 200},
 		{"/", "Boss Mike Meat Trading", 200},
-		{"/", `class="card card--link"`, 200},
+		{"/", `class="project"`, 200},
 		{"/", `class="socials enter"`, 200},
 		{"/", "in-site", 200},
 		{"/", "https://github.com/iceyio", 200},
 		{"/", "https://x.com/icey_io", 200},
-		{"/", `id="skills"`, 200},
-		{"/", `href="/skills">tech stack →`, 200},
-		{"/", `href="/skills">+ more</a>`, 200},
-		{"/", `class="tags skills-summary"`, 200},
-		{"/", `data-tip="Tech Stack"`, 200},
+		{"/", `<p class="project-tech">Rust, Iced, Linux</p>`, 200},
 		{"/", `hx-get="/commits"`, 200},
 		{"/", `hx-get="/contributions"`, 200},
 		{"/", `hx-trigger="load, retry"`, 200},
@@ -103,35 +99,14 @@ func TestRoutes(t *testing.T) {
 		{"/", `dm-sans-latin.woff2`, 200},
 		{"/", `srcset="`, 200},
 		{"/", `width="800"`, 200},
-		{"/skills", "Languages", 200},
-		{"/skills", "Frontend", 200},
-		{"/skills", "Mobile", 200},
-		{"/skills", "<h2>Backend</h2>", 200},
-		{"/skills", "Databases &amp; Messaging", 200},
-		{"/skills", "<h2>Testing</h2>", 200},
-		{"/skills", "AI &amp; Machine Learning", 200},
-		{"/skills", "DevOps, Cloud &amp; Systems", 200},
-		{"/skills", "Security &amp; Identity", 200},
-		{"/skills", "Developer Tools", 200},
-		{"/skills", "Kotlin", 200},
-		{"/skills", "Firebase", 200},
-		{"/skills", "Scikit-learn", 200},
-		{"/skills", "Spring Security", 200},
-		{"/skills", "Hibernate / JPA", 200},
-		{"/skills", `aria-label="Tech Stack" data-tip="Tech Stack" aria-current="page"`, 200},
-		{"/skills", "Neovim", 200},
-		{"/skills", "CMake", 200},
-		{"/skills", "Postman", 200},
-		{"/skills", `class="page-sub"`, 200},
-		{"/skills", `class="mascot is-loading"`, 200},
 		{"/projects", "Discord Self AI Chatbot", 200},
 		{"/projects", "TempleOS VS Code Theme", 200},
 		{"/projects", "https://marketplace.visualstudio.com/items?itemName=Isaiahdev.templeos-theme", 200},
 		{"/projects", "SummarizeAI", 200},
 		{"/projects", "IRC over SSH", 200},
 		{"/projects", "Keystone", 200},
-		{"/projects", `class="card card--text card--link"`, 200},
-		{"/projects", `<article class="card">`, 200},
+		{"/projects", `data-view="list"`, 200},
+		{"/projects", `<article class="project">`, 200},
 		{"/blog", "Knowledge Graph vs Grep vs Embeddings", 200},
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "The short answer", 200},
 		{"/blog/knowledge-graph-vs-grep-vs-embeddings", "← Back", 200},
@@ -218,18 +193,15 @@ func TestRoutes(t *testing.T) {
 			if strings.Contains(s, `>↗<`) {
 				t.Errorf("/: unexpected raw arrow emoji >↗< in card")
 			}
-			if !strings.Contains(s, `<span class="card-arrow" aria-hidden="true"><svg`) {
-				t.Errorf("/: expected inline SVG inside .card-arrow")
-			}
-			for _, placeholder := range []string{"Hi, I'm", "Your Name", `class="chip"`, `data-tip="GitHub"`, `class="skill-card"`} {
+			for _, placeholder := range []string{"Hi, I'm", "Your Name", `class="chip"`, `data-tip="GitHub"`, `/skills`} {
 				if strings.Contains(s, placeholder) {
-					t.Errorf("/: unexpected placeholder/chip/dock-github/skill-card %q still present", placeholder)
+					t.Errorf("/: unexpected placeholder/chip/dock-github/skills link %q still present", placeholder)
 				}
 			}
-			pi, si := strings.Index(s, `id="projects"`), strings.Index(s, `id="skills"`)
+			pi, mi := strings.Index(s, `id="projects"`), strings.Index(s, `id="commits"`)
 			bi, ci := strings.Index(s, `id="blog"`), strings.Index(s, `id="contributions"`)
-			if pi < 0 || si < 0 || bi < 0 || ci < 0 || pi > si || si > ci || ci > bi {
-				t.Errorf("/: expected #projects -> #skills -> #contributions -> #blog, got projects=%d skills=%d contributions=%d blog=%d", pi, si, ci, bi)
+			if pi < 0 || mi < 0 || bi < 0 || ci < 0 || pi > ci || ci > mi || mi > bi {
+				t.Errorf("/: expected #projects -> #contributions -> #commits -> #blog, got projects=%d contributions=%d commits=%d blog=%d", pi, ci, mi, bi)
 			}
 		}
 		if c.path == "/projects" {
@@ -255,16 +227,6 @@ func TestRoutes(t *testing.T) {
 				t.Errorf("/projects: expected later card images to remain lazy-loaded")
 			}
 		}
-		if c.path == "/skills" {
-			if strings.Contains(s, `site-footer--full`) {
-				t.Errorf("/skills: subpage should not have full-screen gradient footer")
-			}
-			for _, forbidden := range []string{"skill-card", "ELF / DFIR", "libGDX", "Java Swing", "CMS &amp; No-Code", "WordPress", "Bubble", "n8n", "ClickUp", "Vue.js"} {
-				if strings.Contains(s, forbidden) {
-					t.Errorf("/skills: unexpected %q present", forbidden)
-				}
-			}
-		}
 		if c.path == "/blog" && strings.Contains(s, "A second post") {
 			t.Errorf("/blog: unexpected placeholder post still present")
 		}
@@ -279,7 +241,7 @@ func TestRoutes(t *testing.T) {
 				t.Errorf("%s: subpage should not have full-screen gradient footer", c.path)
 			}
 		}
-		if (c.path == "/projects" || c.path == "/skills" || c.path == "/blog" || strings.HasPrefix(c.path, "/blog/")) && c.code == 200 {
+		if (c.path == "/projects" || c.path == "/blog" || strings.HasPrefix(c.path, "/blog/")) && c.code == 200 {
 			if strings.Contains(s, `/static/htmx.min.js`) {
 				t.Errorf("%s: subpage should not load htmx.min.js", c.path)
 			}
@@ -616,7 +578,6 @@ func TestLoadSiteAndMarkdownPosts(t *testing.T) {
 	fsys := fstest.MapFS{
 		"content/site.json":     {Data: []byte(`{"name":"Test Dev","tagline":"Builds things","email":"dev@example.com"}`)},
 		"content/projects.json": {Data: []byte(`[{"title":"Proj","dates":"2026","summary":"Cool"}]`)},
-		"content/skills.json":   {Data: []byte(`[{"category":"Langs","featured":["Go"],"items":["Go"]}]`)},
 		"content/posts/older.md": {Data: []byte(`---
 title: Older Post
 date: Nov 2026
@@ -680,7 +641,6 @@ image: /static/posts/cover.webp
 	badFS := fstest.MapFS{
 		"content/site.json":       {Data: []byte(`{"name":"Test"}`)},
 		"content/projects.json":   {Data: []byte(`[]`)},
-		"content/skills.json":     {Data: []byte(`[]`)},
 		"content/posts/broken.md": {Data: []byte("---\ndate: 2026-12-21\n---\nNo title\n")},
 	}
 	if _, err := loadSite(badFS); err == nil {
@@ -1110,7 +1070,7 @@ func TestSEOFilesAndHead(t *testing.T) {
 	for _, u := range urlset.URLs {
 		locs[u.Loc] = true
 	}
-	for _, want := range []string{"/", "/projects", "/skills", "/blog", "/blog/knowledge-graph-vs-grep-vs-embeddings"} {
+	for _, want := range []string{"/", "/projects", "/blog", "/blog/knowledge-graph-vs-grep-vs-embeddings"} {
 		if !locs[site.URL+want] {
 			t.Errorf("sitemap missing %s", want)
 		}
@@ -1149,7 +1109,7 @@ func TestSEOFilesAndHead(t *testing.T) {
 	}
 
 	code, llms, _ := get("/llms.txt")
-	if code != 200 || !strings.HasPrefix(llms, "# "+site.Name) || !strings.Contains(llms, "Ryzen Power Manager") || !strings.Contains(llms, "mailto:"+site.Email) {
+	if code != 200 || !strings.HasPrefix(llms, "# "+site.Name) || !strings.Contains(llms, "Built with Rust, Iced, Linux.") || !strings.Contains(llms, "mailto:"+site.Email) {
 		t.Errorf("llms.txt: %d %q", code, llms)
 	}
 
@@ -1203,6 +1163,14 @@ func TestSEOFilesAndHead(t *testing.T) {
 		}
 	}
 	noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	old, err := noRedir.Get(srv.URL + "/skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Body.Close()
+	if loc := old.Header.Get("Location"); old.StatusCode != http.StatusMovedPermanently || loc != "/projects" {
+		t.Errorf("/skills: got %d %q, want 301 /projects", old.StatusCode, loc)
+	}
 	slash, err := noRedir.Get(srv.URL + "/projects/?a=1")
 	if err != nil {
 		t.Fatal(err)

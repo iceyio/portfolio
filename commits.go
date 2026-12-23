@@ -145,7 +145,7 @@ func newGitHubAPIRequest(ctx context.Context, rawURL string) (*http.Request, err
 }
 
 func fetchCommits(ctx context.Context, user string) ([]Commit, error) {
-	req, err := newGitHubAPIRequest(ctx, githubAPI+"/search/commits?sort=author-date&order=desc&per_page=5&q="+url.QueryEscape("author:"+user+" is:public")) // a token that can read private repos must not leak them
+	req, err := newGitHubAPIRequest(ctx, githubAPI+"/search/commits?sort=author-date&order=desc&per_page=3&q="+url.QueryEscape("author:"+user+" is:public")) // a token that can read private repos must not leak them
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +227,7 @@ func fetchCommitsFromEvents(ctx context.Context, user string) ([]Commit, error) 
 			continue
 		}
 		list = append(list, c)
-		if len(list) == 5 {
+		if len(list) == 3 {
 			break
 		}
 	}
