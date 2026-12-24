@@ -1,5 +1,5 @@
 ---
-title: Trying Blood, the New Language From the OpenCode Team
+title: Trying Blood, the New Programming Language Faster Than Rust
 date: 2026-12-24
 summary: Blood promises memory safety without lifetimes and tests without mocks. I tried it on my laptop to see how well that works.
 image: /static/posts/blood-programming-language.webp

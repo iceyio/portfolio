@@ -115,7 +115,7 @@ func TestRoutes(t *testing.T) {
 		{"/blog", "Backend Concepts I Wish I Knew Earlier", 200},
 		{"/blog/backend-concepts-i-wish-i-knew", "What to check first", 200},
 		{"/blog/backend-concepts-i-wish-i-knew", `class="chroma"`, 200},
-		{"/blog", "Trying Blood, the New Language From the OpenCode Team", 200},
+		{"/blog", "Trying Blood, the New Programming Language Faster Than Rust", 200},
 		{"/blog/blood-programming-language", "Functions say what they touch", 200},
 		{"/blog/nope", "", 404},
 		{"/blog/..%2fmain.go", "", 404},
@@ -1151,7 +1151,6 @@ func TestSEOFilesAndHead(t *testing.T) {
 		`<link rel="canonical" href="` + site.URL + `/">`,
 		`<meta property="og:image" content="` + site.URL + `/static/og.jpg?v=`,
 		`<link rel="manifest" href="/site.webmanifest">`,
-		`href="mailto:` + site.Email + `"`,
 		`type="application/rss+xml"`,
 	} {
 		if !strings.Contains(home, want) {

@@ -57,7 +57,7 @@
   const HIT_COUNT_CHANCE = 0.4;
   const GRAB = ["Whoa!! Put me down!", "Hey, watch the glasses!", "I'm not a plushie!!", "Waaah, too high!"];
   const DROP = ["Oof, soft landing!", "Ooh, nice view here~", "New spot, I like it!", "Safe and sound!"];
-  const FLING = ["Waaaaah!! See ya—", "Okay okay, I'll leave!!", "Wheeeeee—!", "Team Rocket blasting off—"];
+  const FLING = ["Waaaaah!! See ya-", "Okay okay, I'll leave!!", "Wheeeeee-!", "Team Rocket blasting off-"];
   const SECTIONS = [
     ["#projects", "Ooh, check these out!"],
     ["#commits", "Fresh off GitHub!"],
