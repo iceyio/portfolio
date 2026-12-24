@@ -47,25 +47,27 @@
   {{- end}}
   <script>(function(){var d=document.documentElement,c=navigator.connection,et=c&&c.effectiveType||"",s=c&&(c.saveData||/2g/.test(et)),lo=c&&(et==="3g"||(c.downlink>0&&c.downlink<1)||c.rtt>400),m=navigator.deviceMemory,n=navigator.hardwareConcurrency;if(s)d.classList.add("lite","save-data","low-net");else if((m&&m<=2)||(n&&n<=2))d.classList.add("lite","low-net");else if(lo)d.classList.add("low-net");var nt=(performance.getEntriesByType&&performance.getEntriesByType("navigation")[0]||{}).type,ref="",nf=false;try{ref=document.referrer?new URL(document.referrer).origin:""}catch(e){}try{nf=sessionStorage.getItem("nav")==="1";sessionStorage.removeItem("nav")}catch(e){}if(nt!=="reload"&&(nt==="back_forward"||ref===location.origin||nf))d.classList.add("in-site")})();</script>
   {{if not .Lite}}<style>@font-face{font-family:"DM Sans";font-style:normal;font-weight:400 600;font-display:swap;src:url({{asset "/static/fonts/dm-sans-latin.woff2"}}) format("woff2")}@font-face{font-family:"Montserrat";font-style:normal;font-weight:600;font-display:swap;src:url({{asset "/static/fonts/montserrat-600-latin.woff2"}}) format("woff2")}</style>{{end}}
-  {{if not .Title}}<meta name="htmx-config" content='{"timeout":8000}'>{{end}}
+  <meta name="htmx-config" content='{"timeout":8000}'>
   <link rel="stylesheet" href="{{asset "/static/style.css"}}">
   {{if and (not .Post.Slug) (not .Lite)}}<style>{{.RigCSS}}</style>{{end}}
-  {{if not .Title}}<script src="{{asset "/static/htmx.min.js"}}" defer></script>{{end}}
+  <script src="{{asset "/static/htmx.min.js"}}" defer></script>
   <script src="{{asset "/static/site.js"}}" defer></script>
 </head>
-<body{{if .Title}} class="page-sub"{{end}}>
+{{- /* Links swap #page only. Posts have no mascot, so a visit that starts on one does a full load to get it. */}}
+<body{{if not .Post.Slug}} hx-boost="true" hx-target="#page" hx-select="#page" hx-swap="outerHTML show:window:top"{{end}}>
   <div class="hero-bg" aria-hidden="true"><img src="data:image/webp;base64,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" alt="" decoding="sync"></div>
-  <main class="col">
+  <div id="page"{{if .Title}} class="page-sub"{{end}} hx-history-elt>
+  <main class="col" tabindex="-1">
 {{end}}
 
 {{define "contact-form"}}
 {{- if .Sent}}
 <div id="contact-form" class="contact-sent" role="status">
   <p class="sent-title">Message sent! Thanks for reaching out.</p>
-  <button type="button" class="ghost-btn" hx-get="/contact" hx-target="#contact-form" hx-swap="outerHTML">Send another</button>
+  <button type="button" class="ghost-btn" hx-get="/contact" hx-select="unset" hx-target="#contact-form" hx-swap="outerHTML">Send another</button>
 </div>
 {{- else}}
-<form id="contact-form" class="contact-form" method="post" action="/contact" hx-post="/contact" hx-target="#contact-form" hx-swap="outerHTML" hx-request='{"timeout":15000}' hx-disabled-elt="find input, find textarea, find button" novalidate>
+<form id="contact-form" class="contact-form" method="post" action="/contact" hx-post="/contact" hx-select="unset" hx-target="#contact-form" hx-swap="outerHTML" hx-request='{"timeout":15000}' hx-disabled-elt="find input, find textarea, find button" novalidate>
   <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="form-row">
     <div class="field">
@@ -102,6 +104,7 @@
       <p class="foot-copy">© {{year}} Immanuel Isaiah</p>
     </div>
   </footer>
+  </div>
 
   <nav class="dock" aria-label="Site">
     <a href="/" aria-label="Home" data-tip="Home"{{if not .Title}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg></a>

@@ -76,7 +76,7 @@
       >github →</a
     >
   </div>
-  <div hx-get="/contributions" hx-trigger="load, retry" aria-live="polite">
+  <div hx-get="/contributions" hx-target="this" hx-select="unset" hx-swap="innerHTML" hx-trigger="load, retry" aria-live="polite">
     <p class="empty is-loading">Loading contributions…</p>
   </div>
 </section>
@@ -88,6 +88,9 @@
   <ol
     class="timeline"
     hx-get="/commits"
+    hx-target="this"
+    hx-select="unset"
+    hx-swap="innerHTML"
     hx-trigger="load, retry"
     aria-live="polite"
   >

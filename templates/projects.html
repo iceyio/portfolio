@@ -17,12 +17,17 @@
     <script>
     // Inline so a saved grid view is in place before the first paint. The grid splits off projects without a screenshot.
     (() => {
-      const toggle = document.querySelector(".view-toggle"), cli = document.querySelector("#cli");
-      const [main, text] = document.querySelectorAll(".projects");
-      const all = [...document.querySelectorAll(".project")].map((el) => {
+      // Scoped: during a page switch the old page, with its own projects, is still in the document.
+      const page = document.currentScript.closest("#page");
+      const toggle = page.querySelector(".view-toggle"), cli = page.querySelector("#cli");
+      const [main, text] = page.querySelectorAll(".projects");
+      // Going back restores this page as it was left, so the first order and sizes are kept on the elements.
+      const all = [...page.querySelectorAll(".project")].map((el, i) => {
         const img = el.querySelector("img");
-        return { el, img, sizes: img?.sizes };
-      });
+        el.dataset.i ??= i;
+        if (img) img.dataset.sizes ??= img.sizes;
+        return { el, img, sizes: img?.dataset.sizes };
+      }).sort((a, b) => a.el.dataset.i - b.el.dataset.i);
       const show = (view) => {
         const list = view === "list";
         for (const { el, img, sizes } of all) {

@@ -226,15 +226,60 @@ document.addEventListener("htmx:timeout", showContactNetworkError);
 document.addEventListener("htmx:responseError", showContactNetworkError);
 
 // Smart back button on blog posts: return to / if opened from the homepage, otherwise /blog.
-const back = document.querySelector("a[data-back]");
-if (back && document.referrer) {
-  try {
-    const ref = new URL(document.referrer);
-    if (ref.origin === location.origin && (ref.pathname === "/" || ref.pathname === "/blog")) {
-      back.href = ref.pathname;
-    }
-  } catch {}
+const setBack = (from) => {
+  const back = document.querySelector("a[data-back]");
+  if (back && (from === "/" || from === "/blog")) back.href = from;
+};
+let herePath = location.pathname;
+try {
+  const ref = new URL(document.referrer);
+  if (ref.origin === location.origin) setBack(ref.pathname);
+} catch {}
+
+// Boosted links (hx-boost in layout.html) swap #page only, so update what lives outside it.
+const pageChanged = () => {
+  const path = location.pathname;
+  const wasPost = root.classList.contains("show-scrollbar");
+  const isPost = path.startsWith("/blog/");
+  root.classList.add("in-site");
+  root.classList.toggle("show-scrollbar", isPost);
+  document.getElementById("page").classList.toggle("page-sub", path !== "/");
+  for (const a of document.querySelectorAll(".dock a")) {
+    if (a.pathname === (isPost ? "/blog" : path)) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  setBack(herePath);
+  herePath = path;
+  document.querySelector("main").focus({ preventScroll: true });
+  dispatchEvent(new Event("pagechange"));
+  if (wasPost && !isPost) dispatchEvent(new Event("resize")); // the mascot was hidden and could not measure itself
+};
+document.body.addEventListener("htmx:afterSwap", (e) => {
+  if (e.target.id === "page") pageChanged();
+});
+document.body.addEventListener("htmx:historyRestore", pageChanged);
+// Drop the live Turnstile widget before htmx saves the page, or going back restores a dead one.
+document.body.addEventListener("htmx:beforeHistorySave", () => {
+  const box = document.querySelector(".cf-turnstile[data-widget]");
+  if (!box) return;
+  if (window.turnstile) turnstile.remove(box.dataset.widget);
+  delete box.dataset.widget;
+  box.classList.remove("show");
+  box.replaceChildren();
+});
+// Fall back to a normal page load when a boosted one fails, or when a deploy changed the CSS.
+const isLink = (el) => el instanceof HTMLAnchorElement;
+document.body.addEventListener("htmx:beforeSwap", (e) => {
+  const { elt, xhr } = e.detail;
+  const css = document.querySelector('link[rel="stylesheet"]').getAttribute("href");
+  if (!e.detail.boosted || !isLink(elt) || (xhr.status < 400 && xhr.responseText.includes(css))) return;
+  e.preventDefault();
+  location.assign(elt.href);
+});
+for (const type of ["htmx:sendError", "htmx:timeout"]) {
+  document.addEventListener(type, (e) => { if (isLink(e.target)) location.assign(e.target.href); });
 }
+document.addEventListener("htmx:historyCacheMissLoadError", () => location.reload());
 
 // Dock guard: ignore clicks on the active page and prevent rapid spam navigation clicks.
 const dock = document.querySelector(".dock");
@@ -246,6 +291,8 @@ if (dock) {
     dock.classList.remove("is-navigating");
   };
   addEventListener("pageshow", resetNav);
+  addEventListener("pagechange", resetNav);
+  // Capture, so a blocked click never reaches htmx on the link itself.
   dock.addEventListener("click", (e) => {
     const a = e.target.closest("a");
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -254,17 +301,19 @@ if (dock) {
     if (url.origin !== location.origin) return;
     if (a.getAttribute("aria-current") === "page" || url.pathname === location.pathname) {
       e.preventDefault();
+      e.stopPropagation();
       scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
       return;
     }
     if (navigating) {
       e.preventDefault();
+      e.stopPropagation();
       return;
     }
     navigating = true;
     dock.classList.add("is-navigating");
     navTimer = setTimeout(resetNav, 1500);
-  });
+  }, true);
 }
 
 // Mark internal page navigations so the next page can skip the startup black fade-in.

@@ -31,9 +31,7 @@
       hover: ["Pick a post to read!", "Fresh dev notes here~", "Short reads, no fluff!", "Click or drag me!"],
     },
   };
-  const path = location.pathname;
-  const pageKey = path === "/projects" ? "projects" : path === "/blog" ? "blog" : "home";
-  const pageCopy = PAGES[pageKey];
+  const pageCopy = () => PAGES[location.pathname.slice(1)] || PAGES.home;
   const HURT = ["Ow!! Hey!", "Watch the glasses! > <", "Bonk! That hurt!", "Ouch, easy there!", "Oof! > <"];
   const DIZZY = [
     "Whoa... the room is spinning...",
@@ -806,7 +804,7 @@
           const now = performance.now();
           if (now - lastHoverBubble > 3500) {
             lastHoverBubble = now;
-            bubble.say(bubble.pickOrCount(pageCopy.hover, "h"), { ms: 2800, prio: 1 });
+            bubble.say(bubble.pickOrCount(pageCopy().hover, "h"), { ms: 2800, prio: 1 });
           }
         }
       }
@@ -905,7 +903,7 @@
         greetTimer = setTimeout(() => {
           if (visible && !document.hidden && state === "idle" && !dizzy && !patting) {
             expr.playWave(1600, 0);
-            bubble.say(bubble.pick(pageCopy.greet, "g"), { ms: 3400, prio: 0 });
+            bubble.say(bubble.pick(pageCopy().greet, "g"), { ms: 3400, prio: 0 });
           }
         }, 600);
       });
@@ -926,10 +924,15 @@
           }
         }
       }, { threshold: 0.35 });
-      for (const [sel] of SECTIONS) {
-        const target = document.querySelector(sel);
-        if (target) secIO.observe(target);
-      }
+      const watchSections = () => {
+        secIO.disconnect();
+        for (const [sel] of SECTIONS) {
+          const target = !seen.has(sel) && document.querySelector(sel);
+          if (target) secIO.observe(target);
+        }
+      };
+      watchSections();
+      addEventListener("pagechange", () => { if (state !== "dismissed") watchSections(); });
     }
 
     const onWinPointerMove = (e) => {

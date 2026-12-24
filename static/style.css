@@ -60,6 +60,8 @@ p { margin: 0; }
 .save-data body, .save-data h1, .save-data .big { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .save-data .hero-bg img, .save-data .hero-bg::after { display: none; }
 
+#page { display: contents; }
+.col:focus { outline: none; }
 .col { position: relative; z-index: 1; max-width: 640px; margin: 0 auto; padding: 96px 24px 56px; }
 section { margin-bottom: 56px; }
 section > h2 { font-size: 20px; margin-bottom: 14px; }
@@ -446,6 +448,7 @@ a.project:hover .card-media { transform: scale(1.03); }
   transition: opacity .35s ease;
 }
 .mascot.is-loading { opacity: 0; }
+.show-scrollbar .mascot { display: none; } /* blog posts */
 .m-stage { display: block; width: 100%; height: 100%; overflow: visible; touch-action: none; -webkit-tap-highlight-color: transparent; outline: none; }
 .m-hit-area, .m-hit-area rect { pointer-events: auto; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; outline: none; }
 .mascot.is-held .m-hit-area { cursor: grabbing; }
@@ -678,7 +681,7 @@ a.project:hover .card-media { transform: scale(1.03); }
   .hero-bg { animation-duration: .6s; }
   .enter { animation: enter-nav .45s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
   .in-site .enter { animation-duration: .3s; animation-delay: calc(var(--i, 0) * 40ms); }
-  body:not(.page-sub) .col > .enter, body:not(.page-sub) .site-footer .enter { animation: none; }
+  #page:not(.page-sub) .col > .enter, #page:not(.page-sub) .site-footer .enter { animation: none; }
   .dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16, 18, 24, .92); }
   /* No blue tap flash or long-press selection on controls; body text stays selectable. */
   a, button, summary, label, .dock, .project, .scroll-cue { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

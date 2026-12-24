@@ -256,8 +256,11 @@ func TestRoutes(t *testing.T) {
 			}
 		}
 		if (c.path == "/projects" || c.path == "/blog" || strings.HasPrefix(c.path, "/blog/")) && c.code == 200 {
-			if strings.Contains(s, `/static/htmx.min.js`) {
-				t.Errorf("%s: subpage should not load htmx.min.js", c.path)
+			if !strings.Contains(s, `/static/htmx.min.js`) || !strings.Contains(s, `<div id="page" class="page-sub" hx-history-elt>`) {
+				t.Errorf("%s: subpage should load htmx.min.js and mark #page for boosted navigation", c.path)
+			}
+			if post := strings.HasPrefix(c.path, "/blog/"); strings.Contains(s, `hx-boost="true"`) == post {
+				t.Errorf("%s: only pages with the mascot should boost links", c.path)
 			}
 		}
 		if (c.path == "/projects" || c.path == "/blog") && strings.Contains(s, `site-footer--full`) {
