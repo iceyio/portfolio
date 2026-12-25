@@ -2,7 +2,7 @@
   {
     "title": "Watari",
     "dates": "Dec 2026",
-    "summary": "Free web app that converts files between four music games, with a live preview before you download.",
+    "summary": "Web app that converts maps and skins between osu!mania, Quaver, Malody and Etterna.",
     "tech": ["TypeScript", "Svelte", "Rust", "WebAssembly", "Tailwind CSS"],
     "image": "/static/projects/watari.webp",
     "url": "https://watari.iceyio.me"

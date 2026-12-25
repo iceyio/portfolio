@@ -106,7 +106,7 @@ func TestRoutes(t *testing.T) {
 		{"/projects", "SummarizeAI", 200},
 		{"/projects", "IRC over SSH", 200},
 		{"/projects", "Keystone", 200},
-		{"/projects", `title="List" aria-pressed="true"`, 200},
+		{"/projects", `title="Grid" aria-pressed="true"`, 200},
 		{"/projects", `<div class="projects">`, 200},
 		{"/blog", `intro--wide`, 200},
 		{"/blog", "Knowledge Graph vs Grep vs Embeddings", 200},
