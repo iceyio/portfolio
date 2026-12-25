@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "esnext",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": []
+  },
+  "files": ["static/site.ts", "static/mascot.ts"]
+}

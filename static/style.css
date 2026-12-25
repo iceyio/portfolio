@@ -409,7 +409,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 .foot-copy { font-size: 12.5px; color: rgba(255, 255, 255, .52); }
 
 /* Page-load entrance: the background fades up from black while .enter items rise 20px and fade in
-   over 0.8s ease-out, staggered by --i. Pure CSS, so nothing flashes before site.js runs. */
+   over 0.8s ease-out, staggered by --i. Pure CSS, so nothing flashes before site.ts runs. */
 @keyframes enter { from { opacity: 0; transform: translateY(20px); } }
 @keyframes fade-in { from { opacity: 0; } }
 .enter { animation: enter .8s ease-out backwards; animation-delay: calc(var(--i, 0) * 120ms); }
@@ -438,7 +438,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 @keyframes cue-bob { 50% { transform: translateY(4px); } }
 .intro--wide { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 
-/* Mascot: fixed right-side companion (mid-height on wide screens, bottom corner on narrow ones) rendered inside a unified inline SVG stage (templates/mascot.html,
+/* Mascot: fixed right-side companion (mid-height on wide screens, bottom corner on narrow ones) drawn in one inline SVG (templates/mascot.html,
    coordinates from tools/mascot.py) so head, eyes, glasses, brows, and mouth stay locked together. */
 .mascot {
   position: fixed; right: 20px; bottom: 10px; z-index: 9;
@@ -480,14 +480,14 @@ a.project:hover .card-media { transform: scale(1.03); }
 .mascot.m-dizzy:not(.is-held):not(.is-flung) .m-fx-dizzy { visibility: visible; }
 .mascot.m-pat:not(.is-held):not(.is-flung):not(.m-bounce):not(.m-dizzy) .m-fx-pat { visibility: visible; }
 
-/* Synchronized idle breathing: upper body lifts smoothly with chest expansion. */
+/* Idle breathing: the upper body lifts a little. */
 /* Individual transform properties (translate/scale/rotate) keep Blink on the crisp full-DPR SVG paint path. */
 @keyframes m-breathe { 50% { translate: 0 -5px; } }
 @keyframes m-breathe-body { 50% { scale: 1 1.006; } }
 .m-idle:not(.is-held):not(.is-flung):not(.m-bounce):not(.m-land):not(.m-dizzy):not(.m-pat) .m-upper { animation: m-breathe 3.6s ease-in-out infinite; }
 .m-idle:not(.is-held):not(.is-flung):not(.m-bounce):not(.m-land):not(.m-dizzy):not(.m-pat) .m-body { animation: m-breathe-body 3.6s ease-in-out infinite; }
 
-/* Click reaction: immediate hands-out startled flinch, hop, and off-balance catch (never hands in pockets). */
+/* Click reaction: startled pose and a hop. */
 @keyframes m-jump {
   0%, 100% { translate: none; scale: none; rotate: none; }
   14% { translate: 0 20px; scale: 1.06 .92; rotate: -4.2deg; animation-timing-function: ease-out; }
@@ -519,7 +519,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 .mascot.m-bounce .m-body-startled { visibility: visible; }
 .mascot.m-bounce :is(.m-body-stand, .m-body-crouch, .m-body-wave, .m-body-dangle) { visibility: hidden; }
 
-/* Gentle floor-drop landing squish */
+/* Landing squish after a drop */
 @keyframes m-land-rig {
   0% { scale: 1.04 .95; }
   55% { scale: .99 1.02; }
@@ -536,7 +536,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 .m-land .m-body-stand { animation: m-land-stand .32s steps(1, end); }
 .m-land .m-body-crouch { animation: m-land-crouch .32s steps(1, end); }
 
-/* Friendly wave sway and held dangle flail */
+/* Waving, and dangling while held */
 @keyframes m-wave-sway {
   0%, 100% { rotate: 0deg; }
   25% { rotate: -2.2deg; }
@@ -546,7 +546,7 @@ a.project:hover .card-media { transform: scale(1.03); }
   animation: m-wave-sway .55s ease-in-out infinite;
 }
 
-/* Dizzy state: off-balance sway, spinning spiral eyes, askew glasses, orbiting stars */
+/* Dizzy: swaying, spiral eyes, crooked glasses, orbiting stars */
 @keyframes m-dizzy-sway {
   0%, 100% { translate: 0 14px; rotate: 0deg; }
   25% { translate: -14px 16px; rotate: -4.2deg; }
@@ -584,7 +584,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 .mascot.m-dizzy .m-dizzy-star-2 { animation-delay: -.6s; }
 .mascot.m-dizzy .m-dizzy-star-3 { animation-delay: -1.2s; }
 
-/* Head pats: cozy contented squish and floating hearts/sparkles */
+/* Head pats: squish, hearts and sparkles */
 @keyframes m-pat-squish {
   0%, 100% { scale: 1 1; }
   50% { scale: 1.028 .968; }
@@ -613,7 +613,7 @@ a.project:hover .card-media { transform: scale(1.03); }
 }
 .m-off, .m-off * { animation-play-state: paused !important; }
 
-/* Animated white chat bubble above the mascot head */
+/* Chat bubble above the mascot's head */
 .m-bubble {
   position: absolute; right: 14px; bottom: calc(100% + 2px);
   width: max-content; max-width: 210px;

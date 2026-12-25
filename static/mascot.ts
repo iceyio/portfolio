@@ -1,23 +1,53 @@
 // Mascot controller: one per .mascot (templates/mascot.html).
-// Unified SVG stage backed by a single deferred sprite atlas (static/mascot/atlas.webp).
+// Drawn in one SVG from a sprite atlas (static/mascot/atlas-hd.avif or atlas.webp) that loads after the page.
 (() => {
   const root = document.documentElement;
   if (root.classList.contains("lite") || root.classList.contains("save-data")) return;
 
+  type Rect = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
+  type Frame = [eyes: string, ms?: number];
+  type Bubble = ReturnType<typeof createBubble>;
+  interface ExpressionContext {
+    isIdle(): boolean;
+    isNeutral(): boolean;
+    isOver(): boolean;
+    isDismissed(): boolean;
+    isVisible(): boolean;
+    isReady(): boolean;
+  }
+  interface LayoutOptions {
+    flipGroup: Element | null;
+    bubble: Bubble;
+    rawHit: number[][];
+    rawEyes: number[];
+    isIdle(): boolean;
+    isDismissed(): boolean;
+  }
+  interface DragCallbacks {
+    canStart(e: PointerEvent): boolean;
+    isHeld(): boolean;
+    getPos(): { x: number; y: number };
+    isInsideHit(x: number, y: number): boolean;
+    onStartHold(): void;
+    onDrag(x: number, y: number, stepDx: number): void;
+    onTap(): void;
+    onRelease(v: { rvx: number; rvy: number; speed: number }): void;
+  }
+
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
   // Reveal waits only for the heading entrance (0.8s desktop, 0.45s touch, 0s reduced-motion);
   // continuous mascot animations wait for the full page entrance to settle.
-  const animsFinished = (list) => Promise.allSettled(list.map((a) => a.finished));
+  const animsFinished = (list: Animation[]) => Promise.allSettled(list.map((a) => a.finished));
   const entranceDone = animsFinished(
-    document.getAnimations().filter((a) => /^(enter|enter-nav|fade-in)$/.test(a.animationName)));
+    document.getAnimations().filter((a) => /^(enter|enter-nav|fade-in)$/.test((a as CSSAnimation).animationName)));
   const h1 = document.querySelector("h1");
   const heroDone = animsFinished(
-    h1 ? h1.getAnimations().filter((a) => /^(enter|enter-nav)$/.test(a.animationName)) : []);
+    h1 ? h1.getAnimations().filter((a) => /^(enter|enter-nav)$/.test((a as CSSAnimation).animationName)) : []);
 
-  const PAGES = {
+  const PAGES: Record<string, { greet: string[]; hover: string[] }> = {
     home: {
       greet: ["Hey! Welcome 👋", "Hi there! Scroll around~"],
       hover: ["Check out the projects!", "Scrolling along with you~", "Click or drag me!", "Built with Go + htmx!", "Need anything?"],
@@ -48,9 +78,9 @@
     "*happy dev noises*",
   ];
   const HIT_COUNT = [
-    (n) => `Hits from everyone: ${n}!`,
-    (n) => `Global bonk counter: ${n} > <`,
-    (n) => `Total bonks so far: ${n}. I'm counting!`,
+    (n: string) => `Hits from everyone: ${n}!`,
+    (n: string) => `Global bonk counter: ${n} > <`,
+    (n: string) => `Total bonks so far: ${n}. I'm counting!`,
   ];
   const HIT_COUNT_CHANCE = 0.4;
   const GRAB = ["Whoa!! Put me down!", "Hey, watch the glasses!", "I'm not a plushie!!", "Waaah, too high!"];
@@ -83,7 +113,7 @@
   const PAT_BUBBLE_COOLDOWN_MS = 4000;
   const POS_KEY = "mascot-pos";
 
-  const loadPos = () => {
+  const loadPos = (): { x: number; y: number } | null => {
     try {
       const raw = sessionStorage.getItem(POS_KEY);
       if (!raw) return null;
@@ -91,7 +121,7 @@
       return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
     } catch { return null; }
   };
-  const savePos = (x, y, facingRight) => {
+  const savePos = (x: number, y: number, facingRight: boolean) => {
     try { sessionStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(x), y: Math.round(y), f: facingRight ? 1 : 0 })); } catch {}
   };
   const clearPos = () => {
@@ -100,7 +130,7 @@
 
   // Total from all visitors; 0 until the server answers, and the mascot stays quiet about it until then.
   let hits = 0;
-  const syncHits = async (method) => {
+  const syncHits = async (method: "GET" | "POST") => {
     try {
       // keepalive: the browser still delivers the hit if the visitor leaves right after it.
       const res = await fetch("/hits", { method, keepalive: true });
@@ -113,25 +143,25 @@
     syncHits("POST");
   };
 
-  function createBubble(el, canSpeak) {
-    const bubble = el.querySelector(".m-bubble");
+  function createBubble(el: HTMLElement, canSpeak: () => boolean) {
+    const bubble = el.querySelector<HTMLElement>(".m-bubble");
     const bubbleText = el.querySelector(".m-bubble-text");
-    const lastPick = {};
+    const lastPick: Record<string, number> = {};
     let tok = 0, curPrio = 0, timer = 0;
 
-    const pick = (list, key) => {
+    const pick = <T>(list: T[], key: string): T => {
       if (list.length <= 1) return list[0];
-      let idx;
+      let idx: number;
       do { idx = Math.floor(Math.random() * list.length); } while (idx === lastPick[key]);
       lastPick[key] = idx;
       return list[idx];
     };
 
     // A random line from the list, or sometimes the hit count once there is one.
-    const pickOrCount = (list, key) =>
+    const pickOrCount = (list: string[], key: string) =>
       hits && Math.random() < HIT_COUNT_CHANCE ? pick(HIT_COUNT, "count")(hits.toLocaleString("en-US")) : pick(list, key);
 
-    const say = (text, { ms = 3000, prio = 0, hurt = false } = {}) => {
+    const say = (text: string, { ms = 3000, prio = 0, hurt = false } = {}) => {
       if (!canSpeak() || !bubble || !bubbleText || prio < curPrio) return;
       const id = ++tok;
       curPrio = prio;
@@ -154,19 +184,19 @@
       pick,
       pickOrCount,
       say,
-      setLeft: (left) => { if (bubble) bubble.classList.toggle("is-left", left); },
-      setBelow: (below) => { if (bubble) bubble.classList.toggle("is-below", below); },
+      setLeft: (left: boolean) => { if (bubble) bubble.classList.toggle("is-left", left); },
+      setBelow: (below: boolean) => { if (bubble) bubble.classList.toggle("is-below", below); },
       stop: () => { clearTimeout(timer); timer = 0; },
     };
   }
 
-  function createExpressions(el, d, ctx) {
+  function createExpressions(el: HTMLElement, d: DOMStringMap, ctx: ExpressionContext) {
     let poseTok = 0, posePrio = 0, poseTimer = 0;
     let eyeTok = 0, eyePrio = 0, eyeTimer = 0;
     let mouthTok = 0, mouthLocked = false, mouthTimer = 0;
     let blinkTimer = 0, fidgetTimer = 0;
 
-    function setPose(pose, { ms = 0, prio = 0, wave = false } = {}) {
+    function setPose(pose: string, { ms = 0, prio = 0, wave = false } = {}) {
       if (prio < posePrio) return;
       const tok = ++poseTok;
       posePrio = prio;
@@ -187,12 +217,12 @@
       }
     }
 
-    function eyes(frames, prio) {
+    function eyes(frames: Frame[], prio: number) {
       if (prio < eyePrio) return;
       const tok = ++eyeTok;
       eyePrio = prio;
       clearTimeout(eyeTimer);
-      const step = (i) => {
+      const step = (i: number) => {
         if (tok !== eyeTok || ctx.isDismissed()) return;
         const [eyeState, ms] = frames[i];
         d.eyes = eyeState;
@@ -206,7 +236,7 @@
       if (!mouthLocked) d.mouth = ctx.isOver() ? "open" : "smile";
     }
 
-    function lockMouth(shape, ms) {
+    function lockMouth(shape: string, ms: number) {
       const tok = ++mouthTok;
       mouthLocked = true;
       clearTimeout(mouthTimer);
@@ -227,7 +257,7 @@
       if (!mouthLocked) lockMouth("open", Math.min(ms, 900));
     }
 
-    function scheduleBlink(delay) {
+    function scheduleBlink(delay: number) {
       clearTimeout(blinkTimer);
       if (document.hidden || ctx.isDismissed()) return;
       blinkTimer = setTimeout(() => {
@@ -238,7 +268,7 @@
       }, delay);
     }
 
-    function scheduleFidget(delay) {
+    function scheduleFidget(delay: number) {
       clearTimeout(fidgetTimer);
       if (document.hidden || ctx.isDismissed() || reduce) return;
       fidgetTimer = setTimeout(() => {
@@ -347,8 +377,8 @@
     };
   }
 
-  function createAtlasLoader(el, onReady, onError) {
-    const atlas = el.querySelector("#m-atlas");
+  function createAtlasLoader(el: HTMLElement, onReady: () => void, onError: () => void) {
+    const atlas = el.querySelector<SVGImageElement>("#m-atlas");
     let stopped = false, rafId = 0;
 
     const finishReady = () => {
@@ -371,19 +401,28 @@
       } else {
         // The 1024px atlas is already sharp up to 2x screens and decodes 4x faster. Keep in step with templates/mascot.html.
         const small = root.classList.contains("low-net") || matchMedia("(max-width: 768px), (max-resolution: 2dppx)").matches;
-        const src = (small && atlas.dataset.srcLow) ? atlas.dataset.srcLow : atlas.dataset.src;
+        const low = atlas.dataset.srcLow;
+        let src = (small && low) ? low : atlas.dataset.src;
 
-        const img = new Image();
-        img.decoding = "async";
-        const imgReady = new Promise((resolve, reject) => {
-          img.addEventListener("load", resolve, { once: true });
-          img.addEventListener("error", reject, { once: true });
-          img.src = src;
-          if (img.complete) {
-            if (img.naturalWidth) resolve();
-            else reject();
-          }
-        }).then(() => (img.decode ? img.decode().catch(() => {}) : undefined));
+        const preload = (url: string) => {
+          const img = new Image();
+          img.decoding = "async";
+          return new Promise<void>((resolve, reject) => {
+            img.addEventListener("load", () => resolve(), { once: true });
+            img.addEventListener("error", reject, { once: true });
+            img.src = url;
+            if (img.complete) {
+              if (img.naturalWidth) resolve();
+              else reject();
+            }
+          }).then(() => (img.decode ? img.decode().catch(() => {}) : undefined));
+        };
+        // Browsers without AVIF fall back to the WebP atlas.
+        const imgReady = preload(src).catch((err) => {
+          if (!low || src === low) throw err;
+          src = low;
+          return preload(low);
+        });
 
         Promise.all([imgReady, heroDone]).then(() => {
           if (stopped) return;
@@ -406,7 +445,7 @@
     };
   }
 
-  function createLayout(el, { flipGroup, bubble, rawHit, rawEyes, isIdle, isDismissed }) {
+  function createLayout(el: HTMLElement, { flipGroup, bubble, rawHit, rawEyes, isIdle, isDismissed }: LayoutOptions) {
     let facingRight = false;
     let sx = -1;
     let HIT = rawHit.map(([a, b, c, e]) => [1 - c, b, 1 - a, e]);
@@ -425,7 +464,7 @@
     let posX = 0, posY = 0, posRestored = false;
     let minX = -200, maxX = 0, minY = -200, maxY = 0;
     let baseRect = el.getBoundingClientRect();
-    let rect = baseRect;
+    let rect: Rect = baseRect;
 
     const getLiveRect = () => ({
       left: baseRect.left + posX,
@@ -515,7 +554,7 @@
       getRect: () => rect,
       refreshLiveRect: () => { rect = getLiveRect(); return rect; },
       getPos: () => ({ x: posX, y: posY }),
-      setPos: (x, y) => { posX = x; posY = y; },
+      setPos: (x: number, y: number) => { posX = x; posY = y; },
       clampPos: () => { posX = clamp(posX, minX, maxX); posY = clamp(posY, minY, maxY); },
       getGeom: () => ({ facingRight, sx, HIT, EYES }),
       applyPos,
@@ -530,10 +569,10 @@
     };
   }
 
-  function bindDragAndFling(target, cb) {
-    let activePid = null, holdTimer = 0;
+  function bindDragAndFling(target: HTMLElement, cb: DragCallbacks) {
+    let activePid: number | null = null, holdTimer = 0;
     let downX = 0, downY = 0, startPosX = 0, startPosY = 0, prevMoveX = 0;
-    let samples = [];
+    let samples: { x: number; y: number; t: number }[] = [];
 
     target.addEventListener("touchmove", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
@@ -577,7 +616,7 @@
       cb.onDrag(startPosX + dx, startPosY + dy, stepDx);
     });
 
-    const endPointer = (e, cancelled) => {
+    const endPointer = (e: PointerEvent, cancelled: boolean) => {
       if (e.pointerId !== activePid) return;
       activePid = null;
       clearTimeout(holdTimer);
@@ -616,33 +655,34 @@
     };
   }
 
-  function mascot(el) {
+  function mascot(el: HTMLElement) {
     const d = el.dataset;
     if (!d.pose) d.pose = "stand";
     const flipGroup = el.querySelector(".m-flip");
-    const headGroup = el.querySelector(".m-head-group");
-    const irisL = el.querySelector(".m-iris-l");
-    const irisR = el.querySelector(".m-iris-r");
-    const rig = el.querySelector(".m-rig");
-    const hitArea = el.querySelector(".m-hit-area");
+    const headGroup = el.querySelector(".m-head-group")!;
+    const irisL = el.querySelector(".m-iris-l")!;
+    const irisR = el.querySelector(".m-iris-r")!;
+    const rig = el.querySelector<HTMLElement>(".m-rig")!;
+    const hitArea = el.querySelector<HTMLElement>(".m-hit-area");
 
     const cs = getComputedStyle(el);
-    const nums = (s) => s.trim().split(/\s+/).map(Number);
+    const nums = (s: string) => s.trim().split(/\s+/).map(Number);
     const rawHit = cs.getPropertyValue("--hit").split(",").map(nums);
     const rawEyes = nums(cs.getPropertyValue("--eyes"));
     const NECK = nums(cs.getPropertyValue("--neck"));
 
-    let state = "idle"; // "idle" | "held" | "flung" | "dismissed"
+    let state: "idle" | "held" | "flung" | "dismissed" = "idle";
     let vx = 0, vy = 0, swingAngle = 0, swingVel = 0, flingRot = 0, flingSpin = 0;
-    let ptr = null, near = false, over = false, visible = true, raf = 0, last = 0, ready = false;
-    let dizzy = false, dizzyTimer = 0, hitTimes = [];
-    let patting = false, patTravel = 0, patReversals = 0, patDir = 0, patLastX = null, patLastY = null;
+    let ptr: [number, number] | null = null, near = false, over = false, visible = true, raf = 0, last = 0, ready = false;
+    let dizzy = false, dizzyTimer = 0, hitTimes: number[] = [];
+    let patting = false, patTravel = 0, patReversals = 0, patDir = 0, patLastX: number | null = null, patLastY: number | null = null;
     let patSegDist = 0, patRubBias = 0, patEndTimer = 0, patDecayTimer = 0, lastPatBubble = -Infinity;
     const cur = { px: 0, py: 0, hx: 0, hy: 0, hr: 0 };
     const tgt = { ...cur };
+    const aimKeys = Object.keys(cur) as (keyof typeof cur)[];
     const wander = { x: 0, y: 0 };
     let lastPtrTime = -Infinity, wanderTimer = 0, greetTimer = 0;
-    const isPtrActive = (now) => Boolean(ptr) && (over || now - lastPtrTime < 4000);
+    const isPtrActive = (now: number) => Boolean(ptr) && (over || now - lastPtrTime < 4000);
     let lastHead = "", lastIris = "";
 
     const bubble = createBubble(el, () => ready && state !== "dismissed");
@@ -652,7 +692,6 @@
       isDismissed: () => state === "dismissed",
     });
     const expr = createExpressions(el, d, {
-      reduce,
       isIdle: () => state === "idle",
       isNeutral: () => state === "idle" && !dizzy && !patting,
       isOver: () => over,
@@ -721,13 +760,13 @@
       wake();
     };
 
-    const inPatZone = (x, y, r) => {
+    const inPatZone = (x: number, y: number, r: Rect) => {
       const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
       const [hx0, hy0, hx1, hy1] = layout.getGeom().HIT[0];
       return fx >= hx0 && fx <= hx1 && fy >= hy0 && fy <= hy0 + (hy1 - hy0) * PAT_HEAD_FRAC;
     };
 
-    const scheduleWander = (delay) => {
+    const scheduleWander = (delay: number) => {
       clearTimeout(wanderTimer);
       if (document.hidden || state === "dismissed" || reduce) return;
       wanderTimer = setTimeout(() => {
@@ -750,12 +789,12 @@
       }, delay);
     };
 
-    function aim(r) {
+    function aim(r: Rect) {
       const wasOver = over;
       const { HIT, EYES } = layout.getGeom();
       if (state !== "idle" || !r.width || !r.height) {
         near = over = false;
-        for (const k in tgt) tgt[k] = 0;
+        for (const k of aimKeys) tgt[k] = 0;
       } else if (patting) {
         near = over = true;
         tgt.px = 0;
@@ -769,11 +808,11 @@
         }
       } else if (dizzy) {
         near = over = false;
-        for (const k in tgt) tgt[k] = 0;
+        for (const k of aimKeys) tgt[k] = 0;
       } else if (!isPtrActive(performance.now())) {
         near = over = false;
         if (reduce) {
-          for (const k in tgt) tgt[k] = 0;
+          for (const k of aimKeys) tgt[k] = 0;
         } else {
           tgt.px = wander.x;
           tgt.py = wander.y;
@@ -782,7 +821,7 @@
           tgt.hr = wander.x * 1.4;
         }
       } else {
-        const [x, y] = ptr;
+        const [x, y] = ptr!;
         const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
         over = HIT.some(([a, b, c, e]) => fx >= a && fx <= c && fy >= b && fy <= e);
         const gap = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
@@ -826,7 +865,7 @@
       }
     }
 
-    function frame(now) {
+    function frame(now: number) {
       raf = 0;
       if (state === "dismissed") return;
       const dt = Math.min(64, now - (last || now - 16));
@@ -869,7 +908,7 @@
       } else {
         aim(layout.getRect());
         const k = reduce ? 1 : 1 - Math.exp(-dt / 90);
-        for (const key in cur) {
+        for (const key of aimKeys) {
           cur[key] += (tgt[key] - cur[key]) * k;
           if (Math.abs(tgt[key] - cur[key]) > 0.002) keepRunning = true;
           else cur[key] = tgt[key];
@@ -909,10 +948,10 @@
       });
     }, dismiss);
 
-    let secIO = null;
+    let secIO: IntersectionObserver | null = null;
     if ("IntersectionObserver" in window) {
-      const seen = new Set();
-      secIO = new IntersectionObserver((entries) => {
+      const seen = new Set<string>();
+      const io = secIO = new IntersectionObserver((entries) => {
         if (state !== "idle") return;
         for (const e of entries) {
           if (!e.isIntersecting) continue;
@@ -920,22 +959,22 @@
           if (match && !seen.has(match[0])) {
             seen.add(match[0]);
             bubble.say(match[1], { ms: 3000, prio: 0 });
-            secIO.unobserve(e.target);
+            io.unobserve(e.target);
           }
         }
       }, { threshold: 0.35 });
       const watchSections = () => {
-        secIO.disconnect();
+        io.disconnect();
         for (const [sel] of SECTIONS) {
           const target = !seen.has(sel) && document.querySelector(sel);
-          if (target) secIO.observe(target);
+          if (target) io.observe(target);
         }
       };
       watchSections();
       addEventListener("pagechange", () => { if (state !== "dismissed") watchSections(); });
     }
 
-    const onWinPointerMove = (e) => {
+    const onWinPointerMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       lastPtrTime = performance.now();
       ptr = [e.clientX, e.clientY];
@@ -951,7 +990,7 @@
           patRubBias = clamp((e.clientX - headCx) / (headW * 0.45), -1, 1);
 
           if (patLastX !== null) {
-            const dx = e.clientX - patLastX, dy = e.clientY - patLastY;
+            const dx = e.clientX - patLastX, dy = e.clientY - patLastY!;
             const dist = Math.hypot(dx, dy);
             if (dist > 0.5 && dist < r.width * 1.5) {
               patTravel += dist;
@@ -990,7 +1029,7 @@
       }
       if (state === "idle") wake();
     };
-    const onWinMouseOut = (e) => {
+    const onWinMouseOut = (e: MouseEvent) => {
       if (!e.relatedTarget) {
         ptr = null;
         endPat(true);
@@ -1021,7 +1060,7 @@
         el.classList.remove("m-bounce", "m-land", "m-wave");
         el.classList.add("is-held");
         expr.onHold();
-        for (const k in cur) cur[k] = tgt[k] = 0;
+        for (const k of aimKeys) cur[k] = tgt[k] = 0;
         applyTransforms();
         bubble.say(bubble.pick(GRAB, "grab"), { ms: 2400, prio: 2 });
         wake();
@@ -1165,5 +1204,5 @@
     }
   }
 
-  for (const el of document.querySelectorAll(".mascot")) mascot(el);
+  for (const el of document.querySelectorAll<HTMLElement>(".mascot")) mascot(el);
 })();

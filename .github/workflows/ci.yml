@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - run: npx --yes --package=typescript@7.1.2 tsc -p tsconfig.json
+      - run: npx --yes --package=typescript@7.1.2 tsc -p tsconfig.sw.json
       - run: go vet ./...
       - run: go test -race ./...
 

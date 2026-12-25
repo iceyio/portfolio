@@ -1,11 +1,11 @@
-{{/* Layered mascot on a unified SVG stage backed by a single sprite atlas (static/mascot/atlas.webp)
-     and pure vector eye clipPaths. Layer boxes match tools/mascot.py; behaviour: static/mascot.js. */}}
+{{/* The mascot: layers cut from one sprite atlas (static/mascot/atlas-hd.avif or atlas.webp),
+     with the eyes clipped by SVG paths. Layer boxes match tools/mascot.py; behaviour: static/mascot.ts. */}}
 {{define "mascot"}}
 <div class="mascot is-loading" aria-hidden="true" data-eyes="open" data-mouth="smile" data-pose="stand">
   <div class="m-bubble" aria-hidden="true"><span class="m-bubble-text"></span></div>
   <svg class="m-stage" viewBox="0 0 1400 2120" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <image id="m-atlas" data-src="{{asset "/static/mascot/atlas-hd.webp"}}" data-src-low="{{asset "/static/mascot/atlas.webp"}}" width="2048" height="2192"/>
+      <image id="m-atlas" data-src="{{asset "/static/mascot/atlas-hd.avif"}}" data-src-low="{{asset "/static/mascot/atlas.webp"}}" width="2048" height="2192"/>
       <clipPath id="m-clip-l" clipPathUnits="userSpaceOnUse">
         <path d="M 536.7 781.9 L 574.8 783.3 L 606.9 790.0 L 622.5 795.5 L 638.4 803.3 L 665.3 821.8 L 670.1 838.8 L 672.0 856.5 L 671.2 872.4 L 667.2 893.1 L 662.0 907.2 L 655.0 919.7 L 650.2 926.0 L 635.4 939.3 L 625.0 943.4 L 621.4 942.6 L 571.1 946.7 L 544.8 946.7 L 515.6 943.4 L 503.1 937.5 L 486.4 926.0 L 473.1 913.4 L 460.2 896.8 L 446.5 858.0 L 443.6 838.4 L 444.3 827.0 L 459.1 812.2 L 481.3 798.1 L 509.0 787.0 Z"/>
       </clipPath>
@@ -146,6 +146,6 @@
     </g>
   </svg>
 </div>
-<script>(function(){var d=document.documentElement,m=document.querySelector(".mascot");if(!m||!d.classList.contains("in-site")||d.classList.contains("lite")||d.classList.contains("save-data"))return;var a=m.querySelector("#m-atlas");if(a&&a.dataset.src){var s=(d.classList.contains("low-net")||matchMedia("(max-width: 768px), (max-resolution: 2dppx)").matches)&&a.dataset.srcLow?a.dataset.srcLow:a.dataset.src;a.setAttribute("href",s);a.setAttributeNS("http://www.w3.org/1999/xlink","href",s);a.dataset.hydrated="1"}try{var p=JSON.parse(sessionStorage.getItem("mascot-pos")||"");if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)){m.style.transform="translate3d("+Math.round(p.x)+"px,"+Math.round(p.y)+"px,0)";if(p.f){var fg=m.querySelector(".m-flip");if(fg)fg.setAttribute("transform","");m.classList.add("is-facing-right")}}}catch(e){}m.classList.remove("is-loading")})();</script>
+<script>(function(){var d=document.documentElement,m=document.querySelector(".mascot");if(!m||!d.classList.contains("in-site")||d.classList.contains("lite")||d.classList.contains("save-data"))return;var a=m.querySelector("#m-atlas");if(a&&a.dataset.src){var s=(d.classList.contains("low-net")||matchMedia("(max-width: 768px), (max-resolution: 2dppx)").matches)&&a.dataset.srcLow?a.dataset.srcLow:a.dataset.src;a.onerror=function(e){a.onerror=null;if(s===a.dataset.srcLow)return;e.stopImmediatePropagation();a.setAttribute("href",a.dataset.srcLow);a.setAttributeNS("http://www.w3.org/1999/xlink","href",a.dataset.srcLow)};a.setAttribute("href",s);a.setAttributeNS("http://www.w3.org/1999/xlink","href",s);a.dataset.hydrated="1"}try{var p=JSON.parse(sessionStorage.getItem("mascot-pos")||"");if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)){m.style.transform="translate3d("+Math.round(p.x)+"px,"+Math.round(p.y)+"px,0)";if(p.f){var fg=m.querySelector(".m-flip");if(fg)fg.setAttribute("transform","");m.classList.add("is-facing-right")}}}catch(e){}m.classList.remove("is-loading")})();</script>
 <script src="{{asset "/static/mascot.js"}}" defer></script>
 {{end}}

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build the mascot's single sprite atlas & vector eye clipPaths from art/mascot.
 
-Writes static/mascot/atlas.webp and static/mascot/rig.css. Run it again after changing art or numbers:
+Writes static/mascot/atlas-hd.avif, atlas.webp and rig.css. Run it again after changing art or numbers:
   python3 tools/mascot.py
-(needs ImageMagick 7, Pillow, NumPy).
+(needs ImageMagick 7, avifenc, Pillow, NumPy).
 
 Every position below is in "rig units": 1 unit = 1 px of art/mascot/reference.png, the finished character
 the parts must add up to. body-stand.png and body-crouch.png match it at scale 1. Change coordinates here
@@ -59,12 +59,16 @@ BODY_BOX = (570, 1220, 550, 1008)
 NECK = (578 + 270, 1300)  # head turns around this point
 CROUCH = 46  # how far the upper body/neck drops in the knee-bend frame
 
-# For mascot.js, in stage fractions: hitbox rectangles (head, body) as x0 y0 x1 y1, and the point between the eyes.
+# For mascot.ts, in stage fractions: hitbox rectangles (head, body) as x0 y0 x1 y1, and the point between the eyes.
 HIT = [(230, 160, 1460, 1290), (570, 1240, 1120, 2228)]
 
 
 def magick(*args):
     subprocess.run(["magick", *map(str, args)], check=True)
+
+
+def avifenc(*args):
+    subprocess.run(["avifenc", *map(str, args)], check=True)
 
 
 def render_png(src_args, tmp, name):
@@ -137,7 +141,7 @@ def extract_mask_polygon(mask_path, box):
     arr = np.array(im) > 127
     h, w = arr.shape
 
-    # Keep only the largest connected component via BFS so tiny noise specks don't break tracing.
+    # Keep only the largest blob, so stray specks do not break the tracing.
     visited = np.zeros_like(arr, dtype=bool)
     best_comp = []
     for r in range(h):
@@ -161,10 +165,10 @@ def extract_mask_polygon(mask_path, box):
     for r, c in best_comp:
         clean[r, c] = True
 
-    # Find topmost-leftmost pixel on the boundary and Moore-neighbor trace clockwise.
+    # Trace the outline clockwise from its top-left pixel.
     padded = np.pad(clean, 1, constant_values=False)
     sr, sc = next((r, c) for r in range(1, h + 1) for c in range(1, w + 1) if padded[r, c])
-    # Clockwise 8-neighborhood starting from West
+    # The 8 neighbours, clockwise from the left one
     dirs = [(0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1)]
     contour = [(sr, sc)]
     cr, cc = sr, sc
@@ -176,7 +180,7 @@ def extract_mask_polygon(mask_path, box):
             nr, nc = cr + dirs[d][0], cc + dirs[d][1]
             if padded[nr, nc]:
                 prev_d = (d - 1) % 8
-                # Backtrack direction from (nr, nc) to the empty neighbor just before (nr, nc)
+                # Next search starts at the empty neighbour just before this pixel
                 br, bc = cr + dirs[prev_d][0], cc + dirs[prev_d][1]
                 back_dir = dirs.index((br - nr, bc - nc))
                 cr, cc = nr, nc
@@ -189,7 +193,7 @@ def extract_mask_polygon(mask_path, box):
         if not found or (cr, cc) == (sr, sc):
             break
 
-    # Convert back to unpadded pixel center coordinates
+    # Undo the padding and use pixel centres
     pts = [(c - 0.5, r - 0.5) for r, c in contour]
 
     def dp(seq, eps):
@@ -210,13 +214,13 @@ def extract_mask_polygon(mask_path, box):
             return dp(seq[:best_i + 1], eps)[:-1] + dp(seq[best_i:], eps)
         return [seq[0], seq[-1]]
 
-    # Split closed contour into two halves at farthest vertex from pts[0] so DP simplifies cleanly.
+    # dp() needs open lines, so split the outline at the point farthest from its start.
     p0 = pts[0]
     far_i = max(range(1, len(pts)), key=lambda i: (pts[i][0] - p0[0]) ** 2 + (pts[i][1] - p0[1]) ** 2)
     eps = 2.5
     simp = dp(pts[:far_i + 1], eps)[:-1] + dp(pts[far_i:] + [pts[0]], eps)[:-1]
 
-    # Verify IoU against clean raster mask
+    # Check that the polygon still matches the mask
     poly_img = Image.new("L", (w, h), 0)
     ImageDraw.Draw(poly_img).polygon(simp, fill=255)
     poly_arr = np.array(poly_img) > 127
@@ -265,9 +269,12 @@ def pack_atlas(sprites, tmp):
 
     atlas_png = os.path.join(tmp, "atlas.png")
     canvas.save(atlas_png)
-    atlas_hd_webp = os.path.join(OUT, "atlas-hd.webp")
+    clean_png = os.path.join(tmp, "atlas-clean.png")
+    atlas_hd_avif = os.path.join(OUT, "atlas-hd.avif")
     atlas_webp = os.path.join(OUT, "atlas.webp")
-    magick(atlas_png, "-quality", 98, "-define", "webp:method=6", "-define", "webp:alpha-quality=100", atlas_hd_webp)
+    # Blank the color hidden under transparent pixels, or AVIF spends bytes on it.
+    magick(atlas_png, "-background", "black", "-alpha", "background", clean_png)
+    avifenc("-d", 10, "-y", 444, "-q", 87, "--qalpha", 90, "--speed", 4, clean_png, atlas_hd_avif)
     magick(atlas_png, "-filter", "Lanczos", "-resize", f"{atlas_w // 2}x{atlas_h // 2}!",
            "-quality", 82, "-define", "webp:method=6", "-define", "webp:alpha-quality=85", atlas_webp)
     return (atlas_w, atlas_h), placed
@@ -354,9 +361,9 @@ def main():
     with open(os.path.join(OUT, "rig.css"), "w") as f:
         f.write("\n".join(css) + "\n")
 
-    atlas_hd_size = os.path.getsize(os.path.join(OUT, "atlas-hd.webp"))
+    atlas_hd_size = os.path.getsize(os.path.join(OUT, "atlas-hd.avif"))
     atlas_size = os.path.getsize(os.path.join(OUT, "atlas.webp"))
-    print(f"wrote atlas-hd.webp ({atlas_w}x{atlas_h}, {atlas_hd_size} B), atlas.webp ({atlas_w // 2}x{atlas_h // 2}, {atlas_size} B), and rig.css to static/mascot")
+    print(f"wrote atlas-hd.avif ({atlas_w}x{atlas_h}, {atlas_hd_size} B), atlas.webp ({atlas_w // 2}x{atlas_h // 2}, {atlas_size} B), and rig.css to static/mascot")
     for name, _, px, py, w, h, box in sorted(placed):
         print(f'  {name:14s}: {svg_box(box)} viewBox="{px} {py} {w} {h}"')
     for side, (d, verts, iou) in clip_paths.items():

@@ -1,8 +1,16 @@
 [
   {
+    "title": "Watari",
+    "dates": "Dec 2026",
+    "summary": "Free web app that converts files between four music games, with a live preview before you download.",
+    "tech": ["TypeScript", "Svelte", "Rust", "WebAssembly", "Tailwind CSS"],
+    "image": "/static/projects/watari.webp",
+    "url": "https://watari.iceyio.me"
+  },
+  {
     "title": "Ryzen Power Manager",
     "dates": "Dec 2026",
-    "summary": "Power, thermal, and CPU tuning for AMD Ryzen APUs on Linux.",
+    "summary": "Desktop app that controls power use and heat on AMD laptops, with live charts and automatic profiles.",
     "tech": ["Rust", "Iced", "Linux"],
     "image": "/static/projects/ryzen-power-manager.webp",
     "url": "https://github.com/iceyio/ryzen-power-manager"
@@ -10,7 +18,7 @@
   {
     "title": "Kausap",
     "dates": "Nov 2026",
-    "summary": "Multi-workspace Messenger AI chatbot platform with RAG and team inbox.",
+    "summary": "Answers customer messages on Facebook automatically using your business information, and hands over to your team when needed.",
     "tech": ["TypeScript", "React", "Express", "PostgreSQL", "Redis"],
     "image": "/static/projects/kausap.webp",
     "url": "https://github.com/iceyio/ai-social-media-messaging-platform"
@@ -18,15 +26,14 @@
   {
     "title": "Boss Mike Meat Trading",
     "dates": "Oct 2026",
-    "summary": "Retail and wholesale storefront plus an admin dashboard for inventory and sales, built for a client.",
+    "summary": "Online store for a meat supplier, with an admin dashboard to manage orders, stock, deliveries and sales reports. Built for a client.",
     "tech": ["TypeScript", "React", "Spring Boot", "PostgreSQL", "Tailwind CSS"],
-    "image": "/static/projects/bossmike-admin.webp",
-    "url": "https://boss-mike-meat-trading.com"
+    "image": "/static/projects/bossmike-admin.webp"
   },
   {
     "title": "Spiral SMP Essentials",
     "dates": "Jul 2026",
-    "summary": "Vanilla-friendly Minecraft SMP utilities plugin for Paper, Purpur, and Folia.",
+    "summary": "Published add-on for Minecraft servers, with automatic backups, moderation tools and player teleports.",
     "tech": ["Java", "Paper API", "Gradle"],
     "image": "/static/projects/spiral-smp-essentials.webp",
     "url": "https://modrinth.com/plugin/spiral-smp-essentials"
@@ -74,7 +81,7 @@
   {
     "title": "SummarizeAI",
     "dates": "Oct 2024",
-    "summary": "Flutter app to summarize text, camera captures, images, and files.",
+    "summary": "Mobile app that turns long text, photos and documents into short summaries.",
     "tech": ["Flutter", "Dart", "ML Kit", "Gemini"],
     "image": "/static/projects/summarizeai.webp",
     "url": "https://github.com/iceyio/summarizeai"
@@ -134,14 +141,14 @@
   {
     "title": "PH Compliance Scanner",
     "dates": "Dec 2026",
-    "summary": "AI agent skill & CLI for Philippine Data Privacy Act (RA 10173) audits.",
+    "summary": "Checks a website or app's code for possible gaps with the Philippine Data Privacy Act, and shows what to fix first.",
     "tech": ["Python", "AI Agents"],
     "url": "https://github.com/iceyio/ph-compliance-scanner"
   },
   {
-    "title": "Market Trend Research Skill",
+    "title": "Market Research Assistant",
     "dates": "Dec 2026",
-    "summary": "Multi-agent market research skill with verified sources and TAM/SAM/SOM math.",
+    "summary": "AI assistant that researches competitor prices, customer complaints and market size, and checks its sources.",
     "tech": ["Python", "AI Agents"],
     "url": "https://github.com/iceyio/market-trend-research-skill"
   },

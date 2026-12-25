@@ -1,9 +1,34 @@
+type Fragment = HTMLElement & { _preH?: number; _above?: boolean };
+type HtmxEvent = CustomEvent<{ target: Fragment; elt: Element; xhr: XMLHttpRequest; boosted: boolean }>;
+type HtmxEvents = Record<
+  | "htmx:beforeSwap" | "htmx:afterSwap" | "htmx:sendError" | "htmx:timeout" | "htmx:responseError"
+  | "htmx:historyRestore" | "htmx:beforeHistorySave" | "htmx:historyCacheMissLoadError",
+  HtmxEvent
+>;
+interface HTMLElementEventMap extends HtmxEvents {}
+interface DocumentEventMap extends HtmxEvents {}
+interface Window {
+  htmx?: { trigger(el: Element, name: string): void };
+  turnstile?: {
+    render(box: HTMLElement, options: Record<string, unknown>): string;
+    execute(box: HTMLElement | null): void;
+    reset(widget?: string): void;
+    remove(widget?: string): void;
+  };
+  onTurnstileLoad?: () => void;
+}
+interface Navigator {
+  connection?: { effectiveType?: string };
+}
+
 const root = document.documentElement;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lite = reduce || root.classList.contains("lite");
 const saveData = root.classList.contains("save-data");
+const closest = <T extends HTMLElement = HTMLElement>(e: Event, selector: string) =>
+  e.target instanceof Element ? e.target.closest<T>(selector) : null;
 
-// Keep scroll anchored on footer/lower sections if async HTMX fragments above change height.
+// Keep the scroll position when /commits or /contributions load above the viewport and change height.
 document.body.addEventListener("htmx:beforeSwap", (e) => {
   const el = e.detail && e.detail.target;
   if (!el || !el.matches('[hx-get="/commits"], [hx-get="/contributions"]')) return;
@@ -19,9 +44,9 @@ document.body.addEventListener("htmx:afterSwap", (e) => {
   if (delta) scrollBy({ top: delta, behavior: "instant" });
 });
 
-// Packet-loss resilient retries for lazy HTMX sections (/commits, /contributions).
+// Retry /commits and /contributions when they fail to load.
 const BACKOFF = [1000, 2500, 5000];
-const retryFragment = (el) => {
+const retryFragment = (el: HTMLElement) => {
   if (!el || !el.matches('[hx-get="/commits"], [hx-get="/contributions"]')) return;
   const tries = Number(el.dataset.retries || "0");
   if (tries < BACKOFF.length) {
@@ -30,10 +55,10 @@ const retryFragment = (el) => {
     const fire = () => {
       if (!document.body.contains(el)) return;
       if (navigator.onLine === false) {
-        addEventListener("online", () => window.htmx && htmx.trigger(el, "retry"), { once: true });
+        addEventListener("online", () => window.htmx?.trigger(el, "retry"), { once: true });
         return;
       }
-      if (window.htmx) htmx.trigger(el, "retry");
+      window.htmx?.trigger(el, "retry");
     };
     setTimeout(fire, delay);
     return;
@@ -42,32 +67,32 @@ const retryFragment = (el) => {
   el.innerHTML = `<${tag} class="empty">Unable to load right now. <button type="button" class="retry-btn">Retry</button></${tag}>`;
 };
 document.addEventListener("click", (e) => {
-  const btn = e.target.closest && e.target.closest(".retry-btn");
+  const btn = closest(e, ".retry-btn");
   if (!btn) return;
-  const target = btn.closest("[hx-get]");
+  const target = btn.closest<HTMLElement>("[hx-get]");
   if (!target) return;
   target.dataset.retries = "0";
   const tag = target.tagName === "OL" ? "li" : "p";
   target.innerHTML = `<${tag} class="empty">Retrying…</${tag}>`;
-  if (window.htmx) htmx.trigger(target, "retry");
+  window.htmx?.trigger(target, "retry");
 });
 
-// Custom white field hints for the contact form (replaces native browser validation popups).
-function validateContact(form) {
+// Contact form hints, shown instead of the browser's validation popups.
+function validateContact(form: HTMLFormElement) {
   for (const f of form.querySelectorAll(".field.has-hint")) f.classList.remove("has-hint");
-  const show = (input, msg) => {
+  const show = (input: HTMLElement, msg: string) => {
     const field = input.closest(".field");
     const hint = field && field.querySelector(".field-hint");
-    if (hint) {
+    if (field && hint) {
       hint.textContent = msg;
       field.classList.add("has-hint");
     }
     input.focus();
     return false;
   };
-  const name = form.querySelector('input[name="name"]');
-  const email = form.querySelector('input[name="email"]');
-  const msg = form.querySelector('textarea[name="message"]');
+  const name = form.querySelector<HTMLInputElement>('input[name="name"]');
+  const email = form.querySelector<HTMLInputElement>('input[name="email"]');
+  const msg = form.querySelector<HTMLTextAreaElement>('textarea[name="message"]');
   if (name && !name.value.trim()) return show(name, "Please enter your name");
   if (email) {
     const v = email.value.trim();
@@ -79,17 +104,17 @@ function validateContact(form) {
 }
 
 document.addEventListener("submit", (e) => {
-  const form = e.target;
+  const form = e.target as HTMLFormElement | null;
   if (form && form.id === "contact-form" && (!validateContact(form) || holdForTurnstile(form))) {
     e.preventDefault();
     e.stopImmediatePropagation();
   }
 }, true);
 document.addEventListener("input", (e) => {
-  const field = e.target.closest && e.target.closest(".field.has-hint");
+  const field = closest(e, ".field.has-hint");
   if (field) field.classList.remove("has-hint");
 });
-const setFormError = (form, msg) => {
+const setFormError = (form: HTMLElement, msg: string) => {
   let err = form.querySelector(".form-err");
   if (!err) {
     err = document.createElement("p");
@@ -99,20 +124,20 @@ const setFormError = (form, msg) => {
   }
   err.textContent = msg;
 };
-const stopSending = (form) => {
+const stopSending = (form: HTMLElement) => {
   delete form.dataset.verifying;
   form.classList.remove("htmx-request");
 };
-const resetTurnstile = (form) => {
-  const box = form && form.querySelector(".cf-turnstile[data-widget]");
+const resetTurnstile = (form: HTMLElement) => {
+  const box = form && form.querySelector<HTMLElement>(".cf-turnstile[data-widget]");
   if (box && window.turnstile) {
     box.classList.remove("show");
-    turnstile.reset(box.dataset.widget);
+    window.turnstile.reset(box.dataset.widget);
   }
 };
-const showContactNetworkError = (e) => {
+const showContactNetworkError = (e: HtmxEvent) => {
   const el = e.target;
-  if (!el) return;
+  if (!(el instanceof HTMLElement)) return;
   if (el.id === "contact-form") {
     stopSending(el);
     resetTurnstile(el);
@@ -127,7 +152,7 @@ const showContactNetworkError = (e) => {
 };
 // Turnstile: the script preloads on first focus in the contact form, the check runs only when Send is
 // pressed, and the widget stays hidden unless Cloudflare needs the visitor to click it.
-let turnstileWaiting = null; // form that pressed Send before the script finished loading
+let turnstileWaiting: HTMLFormElement | null = null; // form that pressed Send before the script finished loading
 const loadTurnstile = () => {
   if (document.getElementById("cf-turnstile-js")) return;
   const s = document.createElement("script");
@@ -146,10 +171,10 @@ const loadTurnstile = () => {
   document.head.appendChild(s);
 };
 const renderTurnstile = () => {
-  const box = document.querySelector("#contact-form .cf-turnstile");
+  const box = document.querySelector<HTMLElement>("#contact-form .cf-turnstile");
   if (!box || !window.turnstile || box.dataset.widget) return box;
-  const form = box.closest("form");
-  box.dataset.widget = turnstile.render(box, {
+  const form = box.closest("form")!;
+  box.dataset.widget = window.turnstile.render(box, {
     sitekey: box.dataset.sitekey,
     theme: "dark",
     size: "flexible",
@@ -177,13 +202,13 @@ const renderTurnstile = () => {
   });
   return box;
 };
-const runTurnstile = (form) => {
+const runTurnstile = (form: HTMLFormElement) => {
   if (!window.turnstile) {
     turnstileWaiting = form;
     loadTurnstile();
     return;
   }
-  turnstile.execute(renderTurnstile());
+  window.turnstile.execute(renderTurnstile());
 };
 window.onTurnstileLoad = () => {
   renderTurnstile();
@@ -191,8 +216,8 @@ window.onTurnstileLoad = () => {
   turnstileWaiting = null;
 };
 // True when the send must wait for a Turnstile token; starts the check if it is not running.
-function holdForTurnstile(form) {
-  const token = form.querySelector('[name="cf-turnstile-response"]');
+function holdForTurnstile(form: HTMLFormElement) {
+  const token = form.querySelector<HTMLInputElement>('[name="cf-turnstile-response"]');
   if (!form.querySelector(".cf-turnstile") || (token && token.value)) return false;
   if (!form.dataset.verifying) {
     form.dataset.verifying = "1";
@@ -202,16 +227,16 @@ function holdForTurnstile(form) {
   return true;
 }
 document.addEventListener("focusin", (e) => {
-  const form = e.target.closest && e.target.closest("#contact-form");
+  const form = closest(e, "#contact-form");
   if (form && form.querySelector(".cf-turnstile")) loadTurnstile();
 });
 // Each form swap (error, "Send another") brings an empty widget box; tokens are single-use anyway.
 document.body.addEventListener("htmx:beforeSwap", (e) => {
   const target = e.detail && e.detail.target;
   if (!target || target.id !== "contact-form") return;
-  const box = target.querySelector(".cf-turnstile[data-widget]");
+  const box = target.querySelector<HTMLElement>(".cf-turnstile[data-widget]");
   if (box && window.turnstile) {
-    turnstile.remove(box.dataset.widget);
+    window.turnstile.remove(box.dataset.widget);
     delete box.dataset.widget;
   }
 });
@@ -225,9 +250,9 @@ document.addEventListener("htmx:sendError", showContactNetworkError);
 document.addEventListener("htmx:timeout", showContactNetworkError);
 document.addEventListener("htmx:responseError", showContactNetworkError);
 
-// Smart back button on blog posts: return to / if opened from the homepage, otherwise /blog.
-const setBack = (from) => {
-  const back = document.querySelector("a[data-back]");
+// Back link on blog posts: goes to / if opened from the homepage, otherwise /blog.
+const setBack = (from: string) => {
+  const back = document.querySelector<HTMLAnchorElement>("a[data-back]");
   if (back && (from === "/" || from === "/blog")) back.href = from;
 };
 let herePath = location.pathname;
@@ -243,46 +268,46 @@ const pageChanged = () => {
   const isPost = path.startsWith("/blog/");
   root.classList.add("in-site");
   root.classList.toggle("show-scrollbar", isPost);
-  document.getElementById("page").classList.toggle("page-sub", path !== "/");
-  for (const a of document.querySelectorAll(".dock a")) {
+  document.getElementById("page")!.classList.toggle("page-sub", path !== "/");
+  for (const a of document.querySelectorAll<HTMLAnchorElement>(".dock a")) {
     if (a.pathname === (isPost ? "/blog" : path)) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
   setBack(herePath);
   herePath = path;
-  document.querySelector("main").focus({ preventScroll: true });
+  document.querySelector("main")!.focus({ preventScroll: true });
   dispatchEvent(new Event("pagechange"));
   if (wasPost && !isPost) dispatchEvent(new Event("resize")); // the mascot was hidden and could not measure itself
 };
 document.body.addEventListener("htmx:afterSwap", (e) => {
-  if (e.target.id === "page") pageChanged();
+  if ((e.target as Element).id === "page") pageChanged();
 });
 document.body.addEventListener("htmx:historyRestore", pageChanged);
 // Drop the live Turnstile widget before htmx saves the page, or going back restores a dead one.
 document.body.addEventListener("htmx:beforeHistorySave", () => {
-  const box = document.querySelector(".cf-turnstile[data-widget]");
+  const box = document.querySelector<HTMLElement>(".cf-turnstile[data-widget]");
   if (!box) return;
-  if (window.turnstile) turnstile.remove(box.dataset.widget);
+  window.turnstile?.remove(box.dataset.widget);
   delete box.dataset.widget;
   box.classList.remove("show");
   box.replaceChildren();
 });
 // Fall back to a normal page load when a boosted one fails, or when a deploy changed the CSS.
-const isLink = (el) => el instanceof HTMLAnchorElement;
+const isLink = (el: unknown) => el instanceof HTMLAnchorElement;
 document.body.addEventListener("htmx:beforeSwap", (e) => {
   const { elt, xhr } = e.detail;
-  const css = document.querySelector('link[rel="stylesheet"]').getAttribute("href");
+  const css = document.querySelector('link[rel="stylesheet"]')!.getAttribute("href")!;
   if (!e.detail.boosted || !isLink(elt) || (xhr.status < 400 && xhr.responseText.includes(css))) return;
   e.preventDefault();
   location.assign(elt.href);
 });
-for (const type of ["htmx:sendError", "htmx:timeout"]) {
+for (const type of ["htmx:sendError", "htmx:timeout"] as const) {
   document.addEventListener(type, (e) => { if (isLink(e.target)) location.assign(e.target.href); });
 }
 document.addEventListener("htmx:historyCacheMissLoadError", () => location.reload());
 
-// Dock guard: ignore clicks on the active page and prevent rapid spam navigation clicks.
-const dock = document.querySelector(".dock");
+// Dock: clicking the current page scrolls to the top, and repeated clicks navigate only once.
+const dock = document.querySelector<HTMLElement>(".dock");
 if (dock) {
   let navigating = false, navTimer = 0;
   const resetNav = () => {
@@ -294,7 +319,7 @@ if (dock) {
   addEventListener("pagechange", resetNav);
   // Capture, so a blocked click never reaches htmx on the link itself.
   dock.addEventListener("click", (e) => {
-    const a = e.target.closest("a");
+    const a = closest<HTMLAnchorElement>(e, "a");
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     let url;
     try { url = new URL(a.href, location.href); } catch { return; }
@@ -318,7 +343,7 @@ if (dock) {
 
 // Mark internal page navigations so the next page can skip the startup black fade-in.
 document.addEventListener("click", (e) => {
-  const a = e.target.closest && e.target.closest("a[href]");
+  const a = closest<HTMLAnchorElement>(e, "a[href]");
   if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || a.target === "_blank") return;
   try {
     const u = new URL(a.href, location.href);
@@ -326,12 +351,12 @@ document.addEventListener("click", (e) => {
   } catch {}
 });
 
-// Adaptive hover/touch prefetch for dock and blog post links on capable connections.
+// Prefetch dock and blog post links on hover or touch, unless the connection is slow.
 const conn = navigator.connection;
 if (!lite && !saveData && !(conn && /2g/.test(conn.effectiveType || ""))) {
   const prefetched = new Set([location.pathname]);
   let hoverTimer = 0;
-  const prefetch = (href) => {
+  const prefetch = (href: string) => {
     try {
       const u = new URL(href, location.href);
       if (u.origin !== location.origin || prefetched.has(u.pathname)) return;
@@ -344,21 +369,21 @@ if (!lite && !saveData && !(conn && /2g/.test(conn.effectiveType || ""))) {
     } catch {}
   };
   document.addEventListener("pointerenter", (e) => {
-    const a = e.target.closest && e.target.closest(".dock a, .post-row");
+    const a = closest<HTMLAnchorElement>(e, ".dock a, .post-row");
     if (!a) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => prefetch(a.href), 65);
   }, true);
   document.addEventListener("pointerleave", (e) => {
-    if (e.target.closest && e.target.closest(".dock a, .post-row")) clearTimeout(hoverTimer);
+    if (closest(e, ".dock a, .post-row")) clearTimeout(hoverTimer);
   }, true);
   document.addEventListener("touchstart", (e) => {
-    const a = e.target.closest && e.target.closest(".dock a, .post-row");
+    const a = closest<HTMLAnchorElement>(e, ".dock a, .post-row");
     if (a) prefetch(a.href);
   }, { passive: true });
 }
 
-// Register Service Worker on idle after load so it never competes with critical paint.
+// Register the service worker when idle, so it does not slow down the first paint.
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => {
     const reg = () => navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -367,9 +392,9 @@ if ("serviceWorker" in navigator) {
   }, { once: true });
 }
 
-// Custom hover/tap popover for the GitHub contribution heatmap.
-let hmCell = null, hmTip = null, hmHideTimer = 0, hmPinned = false, hmLastPtr = "";
-const setHmTipText = (tip, raw) => {
+// Hover and tap tooltip for the contribution heatmap.
+let hmCell: HTMLElement | null = null, hmTip: HTMLElement | null = null, hmHideTimer = 0, hmPinned = false, hmLastPtr = "";
+const setHmTipText = (tip: HTMLElement, raw: string) => {
   const text = raw.trim().replace(/\.$/, "");
   const sep = text.indexOf(" on ");
   if (sep > 0) {
@@ -394,11 +419,11 @@ const hideHmTip = () => {
   hmTip = null;
   hmPinned = false;
 };
-const showHmTip = (cell, pin) => {
+const showHmTip = (cell: HTMLElement, pin: boolean) => {
   clearTimeout(hmHideTimer);
   hmHideTimer = 0;
-  const hm = cell.closest(".heatmap");
-  const tip = hm && hm.querySelector(".hm-tip");
+  const hm = cell.closest<HTMLElement>(".heatmap");
+  const tip = hm && hm.querySelector<HTMLElement>(".hm-tip");
   const raw = cell.dataset.tip;
   if (!hm || !tip || !raw) return;
   if (hmCell && hmCell !== cell) hmCell.classList.remove("is-active");
@@ -434,16 +459,16 @@ document.addEventListener("pointerdown", (e) => {
 }, { passive: true });
 document.addEventListener("pointerover", (e) => {
   if (e.pointerType === "touch") return;
-  const cell = e.target.closest && e.target.closest(".hm-grid .hm-cell");
+  const cell = closest(e, ".hm-grid .hm-cell");
   if (cell) showHmTip(cell, false);
 });
 document.addEventListener("pointerout", (e) => {
   if (e.pointerType === "touch" || !hmCell) return;
-  const cell = e.target.closest && e.target.closest(".hm-grid .hm-cell");
+  const cell = closest(e, ".hm-grid .hm-cell");
   if (cell !== hmCell) return;
-  const to = e.relatedTarget;
-  if (to && to.closest && to.closest(".hm-grid .hm-cell")) return;
-  if (to && to.closest && to.closest(".hm-grid") && !(to.classList && to.classList.contains("hm-pad"))) {
+  const to = e.relatedTarget instanceof Element ? e.relatedTarget : null;
+  if (to?.closest(".hm-grid .hm-cell")) return;
+  if (to?.closest(".hm-grid") && !to.classList.contains("hm-pad")) {
     hmHideTimer = setTimeout(hideHmTip, 60);
     return;
   }
@@ -451,7 +476,7 @@ document.addEventListener("pointerout", (e) => {
 });
 document.addEventListener("click", (e) => {
   if ((e.pointerType || hmLastPtr) !== "touch") return;
-  const cell = e.target.closest && e.target.closest(".hm-grid .hm-cell");
+  const cell = closest(e, ".hm-grid .hm-cell");
   if (cell) {
     if (hmPinned && hmCell === cell) hideHmTip();
     else showHmTip(cell, true);
@@ -460,7 +485,7 @@ document.addEventListener("click", (e) => {
   if (hmPinned) hideHmTip();
 });
 document.addEventListener("scroll", (e) => {
-  if (hmTip && e.target && e.target.classList && e.target.classList.contains("hm-scroll")) hideHmTip();
+  if (hmTip && e.target instanceof Element && e.target.classList.contains("hm-scroll")) hideHmTip();
 }, { capture: true, passive: true });
 addEventListener("resize", () => {
   if (hmTip) hideHmTip();

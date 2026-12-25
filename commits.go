@@ -120,7 +120,7 @@ func (c *swrCache[T]) get(ctx context.Context, user string) T {
 	return refresh()
 }
 
-// warmGitHubCaches populates commit and contribution caches in the background on server startup.
+// warmGitHubCaches fills both GitHub caches in the background at startup.
 func warmGitHubCaches(user string) {
 	if user == "" {
 		return

@@ -80,11 +80,13 @@ func TestRoutes(t *testing.T) {
 	}{
 		{"/", "Immanuel Isaiah", 200},
 		{"/", "Science in Information Technology", 200},
+		{"/", "https://watari.iceyio.me", 200},
 		{"/", "Ryzen Power Manager", 200},
 		{"/", "Spiral SMP Essentials", 200},
 		{"/projects", "https://modrinth.com/plugin/spiral-smp-essentials", 200},
+		{"/projects", "Market Research Assistant", 200},
 		{"/", "FlipIT", 200},
-		{"/", "Boss Mike Meat Trading", 200},
+		{"/", `<h3>Boss Mike Meat Trading</h3>`, 200},
 		{"/", `class="project"`, 200},
 		{"/", `class="socials enter"`, 200},
 		{"/", "in-site", 200},
@@ -178,7 +180,8 @@ func TestRoutes(t *testing.T) {
 		{"/static/mascot.js", "m-dizzy", 200},
 		{"/static/mascot.js", "m-pat", 200},
 		{"/static/mascot/rig.css", "--neck:", 200},
-		{"/static/mascot/atlas-hd.webp", "WEBP", 200},
+		{"/static/site.ts", "", 404},
+		{"/static/mascot/atlas-hd.avif", "ftyp", 200},
 		{"/static/mascot/atlas.webp", "WEBP", 200},
 		{"/", "data-src-low=", 200},
 		{"/nope", "", 404},
@@ -332,7 +335,7 @@ func TestContactForm(t *testing.T) {
 		return res.StatusCode, string(body)
 	}
 
-	// 1. Validation failures (invalid email formats)
+	// Invalid email addresses
 	for _, badEmail := range []string{"not-an-email", "a.b@localhost"} {
 		_, body := post(url.Values{"name": {"Alex"}, "email": {badEmail}, "message": {"Hi"}}, true)
 		if !strings.Contains(body, "valid email address") {
@@ -340,19 +343,19 @@ func TestContactForm(t *testing.T) {
 		}
 	}
 
-	// 2. Rune-based validation: 101 multi-byte runes rejected, 60 runes (120 bytes) accepted
+	// The name limit counts characters, not bytes
 	_, body := post(url.Values{"name": {strings.Repeat("é", 101)}, "email": {"alex@example.com"}, "message": {"Hi"}}, true)
 	if !strings.Contains(body, "up to 100 characters") {
 		t.Fatalf("expected 101-rune name error, got %q", body)
 	}
 
-	// 3. Honeypot silently succeeds without calling Brevo
+	// A filled honeypot looks sent but never reaches Brevo
 	_, body = post(url.Values{"website": {"http://spam.example"}, "name": {"Bot"}, "email": {"bot@example.com"}, "message": {"Buy"}}, true)
 	if !strings.Contains(body, "Message sent!") || gotKey != "" {
 		t.Fatalf("honeypot should succeed silently without hitting Brevo")
 	}
 
-	// 4. Valid submission with multi-byte runes + newline in name hits Brevo cleanly
+	// A name with multi-byte characters and a newline still sends, without breaking the subject
 	_, body = post(url.Values{
 		"name":    {strings.Repeat("é", 60) + "\r\nExtra"},
 		"email":   {"alex@example.com"},
@@ -374,7 +377,7 @@ func TestContactForm(t *testing.T) {
 		t.Errorf("unexpected Brevo payload: %+v", gotPayload)
 	}
 
-	// 5. Brevo 500 error preserves form inputs and shows error
+	// A Brevo error keeps what the visitor typed
 	brevoStatus = http.StatusInternalServerError
 	status, body := post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Keep this text"}}, true)
 	if !strings.Contains(body, "Could not send your message") || !strings.Contains(body, "Keep this text") {
@@ -383,14 +386,14 @@ func TestContactForm(t *testing.T) {
 	_ = status
 	brevoStatus = http.StatusCreated
 
-	// 6. Missing BREVO_API_KEY fails closed without leaking env var name
+	// No BREVO_API_KEY: an error that does not name the variable
 	t.Setenv("BREVO_API_KEY", "")
 	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Fail closed"}}, true)
 	if strings.Contains(body, "Message sent!") || strings.Contains(body, "BREVO_API_KEY") || !strings.Contains(body, "Could not send your message") {
 		t.Fatalf("missing BREVO_API_KEY should fail closed without leaking config, got %q", body)
 	}
 
-	// 7. CONTACT_DEV=1 allows local logging without Brevo
+	// CONTACT_DEV=1 logs the message instead of sending it
 	gotKey = ""
 	t.Setenv("CONTACT_DEV", "1")
 	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Dev mode"}}, true)
@@ -398,8 +401,7 @@ func TestContactForm(t *testing.T) {
 		t.Fatalf("CONTACT_DEV=1 should succeed locally without Brevo or leaking key name, got %q", body)
 	}
 
-	// 8. Rate limiting blocks the 6th submit from the same IP (we already did 4 counted hits on 127.0.0.1 above)
-	// Do 1 more to hit 5, then verify the 6th is blocked.
+	// 4 sends from 127.0.0.1 are counted by now, so the 5th passes and the 6th is blocked.
 	_, body = post(url.Values{"name": {"Sam"}, "email": {"sam@example.com"}, "message": {"Hit 5"}}, true)
 	if !strings.Contains(body, "Message sent!") {
 		t.Fatalf("5th hit should still succeed, got %q", body)
@@ -409,7 +411,7 @@ func TestContactForm(t *testing.T) {
 		t.Fatalf("6th hit should be rate-limited, got %q", body)
 	}
 
-	// 9. Non-HTMX POST returns full HTML page (with no-store); non-HTMX GET /contact redirects to /#contact
+	// Non-HTMX POST returns full HTML page (with no-store); non-HTMX GET /contact redirects to /#contact
 	reqPost, _ := http.NewRequest("POST", srv.URL+"/contact", strings.NewReader(url.Values{"name": {"Visitor"}, "email": {"v@example.com"}, "message": {"No JS"}}.Encode()))
 	reqPost.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	reqPost.Header.Set("X-Forwarded-For", "203.0.113.42")
@@ -461,7 +463,7 @@ func TestContactForm(t *testing.T) {
 		t.Fatalf("HTMX GET /contact Vary = %v, want HX-Request", res.Header.Values("Vary"))
 	}
 
-	// 10. clientIP trusts forwarded headers only from loopback/private proxy
+	// clientIP trusts forwarded headers only from loopback/private proxy
 	rProxy := httptest.NewRequest("POST", "/contact", nil)
 	rProxy.RemoteAddr = "127.0.0.1:1234"
 	rProxy.Header.Set("X-Forwarded-For", "1.2.3.4, 203.0.113.5, 10.0.0.1")
@@ -481,7 +483,7 @@ func TestContactForm(t *testing.T) {
 		t.Errorf("clientIP(direct public IP) = %q, want 198.51.100.7", got)
 	}
 
-	// 11. Rate-limit map prunes expired entries
+	// Rate-limit map prunes expired entries
 	resetContactLimit()
 	contactLimit.Lock()
 	expired := time.Now().Add(-20 * time.Minute)
@@ -540,7 +542,7 @@ func TestCommitsFallbackAndCache(t *testing.T) {
 	srv := httptest.NewServer(newMux())
 	defer srv.Close()
 
-	// 1. 403 on search falls back to push events
+	// 403 on search falls back to push events
 	res, err := http.Get(srv.URL + "/commits")
 	if err != nil {
 		t.Fatal(err)
@@ -552,7 +554,7 @@ func TestCommitsFallbackAndCache(t *testing.T) {
 		t.Fatalf("expected fallback commits, got %q", string(body))
 	}
 
-	// 2. Error on refresh preserves stale cache
+	// Error on refresh preserves stale cache
 	commitCache.Lock()
 	commitCache.nextFetch = time.Now().Add(-time.Second)
 	commitCache.Unlock()
@@ -567,7 +569,7 @@ func TestCommitsFallbackAndCache(t *testing.T) {
 	if !strings.Contains(string(body), "Fallback commit /repos/someone/a/commits/sha1") {
 		t.Fatalf("expected stale cache to be preserved on error, got %q", string(body))
 	}
-	// Step 2 refreshed in the background; let it finish so it cannot race step 3's counters and cache reset.
+	// That refresh runs in the background; let it finish so it cannot race the reset below.
 	commitCache.Lock()
 	refreshing := commitCache.done
 	commitCache.Unlock()
@@ -575,7 +577,7 @@ func TestCommitsFallbackAndCache(t *testing.T) {
 		<-refreshing
 	}
 
-	// 3. Fallback stops immediately on 403 from /repos/.../commits/...
+	// Fallback stops immediately on 403 from /repos/.../commits/...
 	resetGitHubCaches()
 	commitHits.Store(0)
 	searchStatus.Store(http.StatusForbidden)
@@ -710,7 +712,7 @@ func TestCompressionAndCaching(t *testing.T) {
 		return res, body
 	}
 
-	// 1. Brotli compression on HTML and CSS
+	// Brotli compression on HTML and CSS
 	res, brBody := get("/", "br, gzip", "")
 	if res.StatusCode != 200 || res.Header.Get("Content-Encoding") != "br" {
 		t.Fatalf("/: got status=%d enc=%q, want 200 br", res.StatusCode, res.Header.Get("Content-Encoding"))
@@ -727,7 +729,7 @@ func TestCompressionAndCaching(t *testing.T) {
 		t.Fatalf("expected -br ETag on /, got %q", etag)
 	}
 
-	// 2. Conditional GET 304 Not Modified on HTML (only for matching encoding)
+	// Conditional GET 304 Not Modified on HTML (only for matching encoding)
 	res304, body304 := get("/", "br", etag)
 	if res304.StatusCode != http.StatusNotModified || len(body304) != 0 {
 		t.Fatalf("/: got %d len=%d on matching ETag, want 304 empty", res304.StatusCode, len(body304))
@@ -760,7 +762,7 @@ func TestCompressionAndCaching(t *testing.T) {
 		t.Fatalf("failed to decode Brotli /contact fragment: err=%v", err)
 	}
 
-	// 3. Extract fingerprinted CSS URL, verify immutable Cache-Control + Gzip + 304
+	// Extract fingerprinted CSS URL, verify immutable Cache-Control + Gzip + 304
 	m := regexp.MustCompile(`/static/style\.css\?v=[a-f0-9]+`).Find(plain)
 	if m == nil {
 		t.Fatalf("expected fingerprinted style.css link in /")
@@ -821,7 +823,7 @@ func TestCompressionAndCaching(t *testing.T) {
 		t.Errorf("stale versioned static asset got Cache-Control=%q, want no-store", cc)
 	}
 
-	// 4. Binary assets (.avif, .webp, .woff2) are NOT double-compressed
+	// Binary assets (.avif, .webp, .woff2) are not compressed again
 	for _, binPath := range []string{"/static/hero-hd.avif", "/static/hero.avif", "/static/hero.webp", "/static/fonts/dm-sans-latin.woff2"} {
 		bres, _ := get(binPath, "br, gzip", "")
 		if bres.Header.Get("Content-Encoding") != "" {
@@ -832,7 +834,7 @@ func TestCompressionAndCaching(t *testing.T) {
 		}
 	}
 
-	// 5. Service Worker route
+	// Service Worker route
 	swRes, swBody := get("/sw.js", "identity", "")
 	if swRes.StatusCode != 200 || !strings.Contains(swRes.Header.Get("Content-Type"), "javascript") {
 		t.Fatalf("/sw.js: got %d ct=%q", swRes.StatusCode, swRes.Header.Get("Content-Type"))
@@ -1380,7 +1382,7 @@ func TestAcceptsEncoding(t *testing.T) {
 }
 
 func TestServiceWorkerHashIncludesContent(t *testing.T) {
-	staticFS := fstest.MapFS{"sw.js": {Data: []byte(`const CACHE = "portfolio-__BUILD_HASH__";`)}}
+	staticFS := fstest.MapFS{"sw.ts": {Data: []byte(`const CACHE: string = "portfolio-__BUILD_HASH__";`)}}
 	tmplFS := fstest.MapFS{"index.html": {Data: []byte(`<h1>hi</h1>`)}}
 	contentA := fstest.MapFS{"projects.json": {Data: []byte(`[{"title":"A"}]`)}}
 	contentB := fstest.MapFS{"projects.json": {Data: []byte(`[{"title":"B"}]`)}}

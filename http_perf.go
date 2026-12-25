@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/andybalholm/brotli"
+	"github.com/evanw/esbuild/pkg/api"
 )
 
 type compressedBlob struct {
@@ -39,7 +40,7 @@ type staticEntry struct {
 
 type staticStore struct {
 	entries map[string]staticEntry // key: relative path under static/, e.g. "style.css"
-	sw      compressedBlob         // sw.js with __BUILD_HASH__ filled in; raw is nil when there is no sw.js
+	sw      compressedBlob         // compiled sw.ts with __BUILD_HASH__ filled in; raw is nil when there is no sw.ts
 }
 
 var cssURLRe = regexp.MustCompile(`url\((/static/[^)?\s"']+)\)`)
@@ -95,6 +96,26 @@ func makeBlob(raw []byte, contentType string, compressible bool) compressedBlob 
 	return b
 }
 
+// compileTS turns a script into minified JS. It strips types without checking them; tsc does that in CI.
+func compileTS(name string, src []byte) []byte {
+	res := api.Transform(string(src), api.TransformOptions{
+		Loader:            api.LoaderTS,
+		Sourcefile:        name,
+		Charset:           api.CharsetUTF8,
+		MinifyWhitespace:  true,
+		MinifyIdentifiers: true,
+		MinifySyntax:      true,
+	})
+	if len(res.Errors) > 0 {
+		e := res.Errors[0]
+		if e.Location != nil {
+			log.Fatalf("compile static/%s:%d: %s", name, e.Location.Line, e.Text)
+		}
+		log.Fatalf("compile static/%s: %s", name, e.Text)
+	}
+	return res.Code
+}
+
 func newStaticStore(staticFS fs.FS, extraFS ...fs.FS) *staticStore {
 	s := &staticStore{
 		entries: make(map[string]staticEntry),
@@ -111,6 +132,10 @@ func newStaticStore(staticFS fs.FS, extraFS ...fs.FS) *staticStore {
 		raw, err := fs.ReadFile(staticFS, p)
 		if err != nil {
 			return err
+		}
+		if strings.HasSuffix(p, ".ts") {
+			raw = compileTS(p, raw)
+			p = strings.TrimSuffix(p, ".ts") + ".js"
 		}
 		if p == "sw.js" {
 			swTemplate = raw

@@ -14,6 +14,14 @@ Run checks and tests:
 go vet ./... && go test -race ./...
 ```
 
+The scripts in `static/` are TypeScript. The server compiles them when it starts, so running the site needs no Node.
+Compiling does not check types. To check them (needs Node):
+
+```bash
+npx --package=typescript@7.1.2 tsc -p tsconfig.json
+npx --package=typescript@7.1.2 tsc -p tsconfig.sw.json
+```
+
 ## Docker
 
 ```bash

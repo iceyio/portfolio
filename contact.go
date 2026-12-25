@@ -260,7 +260,7 @@ func handleContact(tmpl *template.Template, rigCSS template.CSS) http.HandlerFun
 			return
 		}
 
-		// Silent honeypot trap for bots.
+		// Only bots fill in the hidden field; they see a normal success message.
 		if strings.TrimSpace(r.FormValue("website")) != "" {
 			renderContact(w, r, tmpl, rigCSS, ContactForm{Sent: true})
 			return

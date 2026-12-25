@@ -60,7 +60,7 @@ def main():
         thumb = p[:-5] + "-400.webp"
         magick(p, "-resize", "400x", "-quality", "76", "-define", "webp:method=6", thumb)
 
-    # Report summary
+    # Print the sizes
     for p in [hero_hd_avif, hero_hd, hero_avif, hero_sm_avif, hero, hero_sm]:
         info = subprocess.check_output(["magick", "identify", "-format", "%wx%h", p], text=True).strip()
         print(f"{os.path.relpath(p, ROOT):35s} {info:10s} {os.path.getsize(p):7d} B")
